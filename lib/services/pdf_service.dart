@@ -36,7 +36,14 @@ class PdfService {
     required String currency,
     required DateTime generatedAt,
     required bool upToCurrentMonth,
+    int? startMonth,
+    int? endMonth,
   }) async {
+    // Apply date range filtering if specified
+    final filteredMonths = startMonth != null || endMonth != null
+        ? _filterMonthsByRange(summary.months, startMonth, endMonth)
+        : summary.months;
+
     final document = pw.Document(
       title: 'BatchLedger statement - ${student.name}',
       author: 'BatchLedger',
@@ -61,7 +68,7 @@ class PdfService {
             ('Status', student.isActive ? 'Active' : 'Inactive'),
           ]),
           pw.SizedBox(height: 14),
-          _monthTable(summary, currency),
+          _monthTable(filteredMonths, currency),
           pw.SizedBox(height: 14),
           _totals(summary, currency),
           pw.SizedBox(height: 12),
@@ -74,6 +81,18 @@ class PdfService {
     );
 
     return document.save();
+  }
+
+  /// Filters months to only include those within the specified range.
+  static List<MonthLedger> _filterMonthsByRange(
+      List<MonthLedger> months, int? startMonth, int? endMonth) {
+    if (startMonth == null && endMonth == null) return months;
+
+    return months.where((ledger) {
+      if (startMonth != null && ledger.month < startMonth) return false;
+      if (endMonth != null && ledger.month > endMonth) return false;
+      return true;
+    }).toList();
   }
 
   // ---------------------------------------------------------------- receipt
@@ -352,7 +371,7 @@ class PdfService {
     );
   }
 
-  static pw.Widget _monthTable(StudentYearSummary summary, String currency) {
+  static pw.Widget _monthTable(List<MonthLedger> months, String currency) {
     final headers = ['Month', 'Fee', 'Paid', 'Due', 'Status'];
     final rows = <pw.TableRow>[
       pw.TableRow(
@@ -361,7 +380,7 @@ class PdfService {
       ),
     ];
 
-    for (final ledger in summary.months) {
+    for (final ledger in months) {
       rows.add(
         pw.TableRow(
           children: [

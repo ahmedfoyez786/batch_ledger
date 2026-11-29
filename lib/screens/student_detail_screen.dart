@@ -34,6 +34,8 @@ class StudentDetailScreen extends StatefulWidget {
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
   int _year = DateTime.now().year;
+  int _startMonth = 1;
+  int _endMonth = 12;
   bool _busy = false;
 
   @override
@@ -52,7 +54,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final currency = provider.currency;
     final years = provider.availableYears;
     final year = years.contains(_year) ? _year : years.first;
-    final summary = provider.summaryFor(student, year);
+    final summary = provider.summaryFor(student, year,
+        startMonth: _startMonth, endMonth: _endMonth,
+        upToCurrentMonth: false);
     final payments = provider.paymentsOf(student.id ?? -1);
     final now = DateTime.now();
 
@@ -121,6 +125,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             const SizedBox(height: 16),
             _yearSelector(years, year),
             const SizedBox(height: 10),
+            _monthRangeSelector(),
+            const SizedBox(height: 10),
             _grid(student: student, batch: batch, summary: summary, year: year),
             const SizedBox(height: 10),
             const Wrap(
@@ -161,6 +167,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         payment: payments[index],
                         currency: currency,
                         onResend: () => _resend(student, payments[index]),
+                        onSharePdf: () =>
+                            _shareReceipt(student, payments[index]),
                         onDelete: () => _delete(payments[index]),
                       ),
                     ],
@@ -194,6 +202,65 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   if (value != null) setState(() => _year = value);
                 },
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _monthRangeSelector() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        child: Row(
+          children: [
+            const Icon(Icons.calendar_today_outlined, size: 18),
+            const SizedBox(width: 8),
+            const Text('Month range'),
+            const Spacer(),
+            Row(
+              children: [
+                // Start month dropdown
+                // Start month dropdown
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _startMonth,
+                      isExpanded: true,
+                      hint: const Text('From'),
+                      items: [
+                        for (var month = 1; month <= 12; month++)
+                          DropdownMenuItem(value: month, child: Text(monthName(month))),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _startMonth = value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                // End month dropdown
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _endMonth,
+                      isExpanded: true,
+                      hint: const Text('To'),
+                      items: [
+                        for (var month = 1; month <= 12; month++)
+                          DropdownMenuItem(value: month, child: Text(monthName(month))),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _endMonth = value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -276,6 +343,43 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     );
   }
 
+  Future<void> _shareReceipt(Student student, Payment payment) async {
+    final provider = context.read<LedgerProvider>();
+    final batch = provider.batchById(student.batchId);
+    if (batch == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final ledger = FeeCalculator.monthLedger(
+      student: student,
+      year: payment.year,
+      month: payment.month,
+      payments: provider.paymentsOf(student.id ?? -1),
+    );
+    final summary = provider.summaryFor(student, payment.year);
+
+    try {
+      final bytes = await PdfService.receipt(
+        student: student,
+        batch: batch,
+        year: payment.year,
+        month: payment.month,
+        paidNow: payment.amountPaid,
+        ledger: ledger,
+        yearDue: summary.remainingDue,
+        currency: provider.currency,
+        generatedAt: payment.paymentDate,
+      );
+      await PdfService.sharePdf(
+        bytes,
+        'BatchLedger_Receipt_${safeFileName(student.name)}_'
+            '${payment.year}_${payment.month}.pdf',
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not create receipt: $error')),
+      );
+    }
+  }
+
   Future<void> _delete(Payment payment) async {
     final confirmed = await confirmAction(
       context,
@@ -313,6 +417,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final summary = provider.summaryFor(
       student,
       year,
+      startMonth: _startMonth,
+      endMonth: _endMonth,
       upToCurrentMonth: false,
     );
 
@@ -501,12 +607,14 @@ class _PaymentTile extends StatelessWidget {
     required this.payment,
     required this.currency,
     required this.onResend,
+    required this.onSharePdf,
     required this.onDelete,
   });
 
   final Payment payment;
   final String currency;
   final VoidCallback onResend;
+  final VoidCallback onSharePdf;
   final VoidCallback onDelete;
 
   @override
@@ -541,6 +649,7 @@ class _PaymentTile extends StatelessWidget {
       trailing: PopupMenuButton<String>(
         onSelected: (value) {
           if (value == 'resend') onResend();
+          if (value == 'pdf') onSharePdf();
           if (value == 'delete') onDelete();
         },
         itemBuilder: (_) => const [
@@ -549,6 +658,13 @@ class _PaymentTile extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.send_outlined),
               title: Text('Resend receipt'),
+            ),
+          ),
+          PopupMenuItem(
+            value: 'pdf',
+            child: ListTile(
+              leading: Icon(Icons.picture_as_pdf_outlined),
+              title: Text('Share PDF receipt'),
             ),
           ),
           PopupMenuItem(

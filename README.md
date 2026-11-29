@@ -124,6 +124,24 @@ requires an Apple Developer signing identity and a provisioning profile.
 
 ## Tests
 
-`flutter test` covers month statuses, partial/advance payments, joining-month
-rules, expected-month windows, year summaries, money rounding, phone number
-normalisation, receipt text and `wa.me` URI building.
+`flutter test` runs 44 tests across four files:
+
+| File | Covers |
+| --- | --- |
+| `test/fee_calculator_test.dart` | month statuses, partial and advance payments, joining-month rules, expected-month windows, year summaries, money rounding |
+| `test/whatsapp_service_test.dart` | phone normalisation, receipt/reminder text, `wa.me` URI building |
+| `test/db_helper_test.dart` | the real SQLite schema via `sqflite_common_ffi`: CRUD, cascade deletes, foreign-key enforcement, settings |
+| `test/app_smoke_test.dart` | drives the real widget tree at phone size and records a payment end to end |
+
+## Build notes
+
+A release APK was built and inspected locally:
+
+- `com.batchledger.batch_ledger`, version 1.0.0 (1), label **BatchLedger**, target SDK 36
+- Universal APK ≈ 52 MB because it carries `arm64-v8a`, `armeabi-v7a` and
+  `x86_64`. Use `flutter build apk --release --split-per-abi` for roughly
+  18 MB per device, or ship an App Bundle for Play Store delivery.
+- `android/gradle.properties` sets the Gradle heap to 2 GB. The Flutter
+  template default is 8 GB, which gets OOM-killed on an 8 GB laptop with no
+  swap; raise it if you build on a larger machine.
+

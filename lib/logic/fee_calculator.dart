@@ -198,6 +198,8 @@ class FeeCalculator {
     required List<Payment> payments,
     required bool upToCurrentMonth,
     DateTime? now,
+    int? startMonth,
+    int? endMonth,
   }) {
     final window = expectedWindow(
       student: student,
@@ -206,7 +208,41 @@ class FeeCalculator {
       now: now,
     );
 
-    final months = <MonthLedger>[
+    // If window starts at 0, no months are expected (year before joining)
+    if (window.start == 0) {
+      return StudentYearSummary(
+        year: year,
+        months: List<MonthLedger>.filled(12, MonthLedger(
+          year: year,
+          month: 0,
+          fee: student.monthlyFee,
+          paid: 0,
+          status: MonthStatus.notEnrolled,
+        )),
+        expectedMonths: 0,
+        totalExpected: 0,
+        totalPaid: 0,
+        remainingDue: 0,
+        windowStart: 0,
+        windowEnd: 0,
+      );
+    }
+
+    // Apply date range filtering: adjust windowStart/windowEnd
+    final effectiveStart = startMonth ?? window.start;
+    final effectiveEnd = endMonth ?? window.end;
+
+    // Clamp to valid 1-12 range
+    final clampedStart = effectiveStart.clamp(1, 12);
+    final clampedEnd = effectiveEnd.clamp(1, 12);
+
+    // Adjust count based on the effective window
+    final adjustedCount = clampedStart <= clampedEnd
+        ? clampedEnd - clampedStart + 1
+        : 0;
+
+    // Generate all 12 months
+    final allMonths = <MonthLedger>[
       for (var month = 1; month <= 12; month++)
         monthLedger(
           student: student,
@@ -216,27 +252,26 @@ class FeeCalculator {
         ),
     ];
 
-    var totalPaid = 0.0;
-    for (final payment in payments) {
-      if (payment.studentId == student.id && payment.year == year) {
-        totalPaid += payment.amountPaid;
-      }
-    }
-    totalPaid = round2(totalPaid);
+    // Apply date range filtering: filter months for display
+    final filteredMonths = startMonth != null || endMonth != null
+        ? allMonths.where((ledger) =>
+            ledger.month >= clampedStart && ledger.month <= clampedEnd,
+          ).toList()
+        : allMonths;
 
-    final count = window.start == 0 ? 0 : window.end - window.start + 1;
-    final totalExpected = round2(student.monthlyFee * count);
+    final totalExpected = round2(student.monthlyFee * adjustedCount);
+    final totalPaid = filteredMonths.fold<double>(0, (sum, ledger) => sum + ledger.paid);
     final remainingDue = round2(math.max(0, totalExpected - totalPaid));
 
     return StudentYearSummary(
       year: year,
-      months: months,
-      expectedMonths: count,
+      months: filteredMonths,
+      expectedMonths: adjustedCount,
       totalExpected: totalExpected,
       totalPaid: totalPaid,
       remainingDue: remainingDue,
-      windowStart: window.start,
-      windowEnd: window.end,
+      windowStart: clampedStart,
+      windowEnd: clampedEnd,
     );
   }
 }

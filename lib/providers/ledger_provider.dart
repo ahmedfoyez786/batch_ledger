@@ -125,12 +125,16 @@ class LedgerProvider extends ChangeNotifier {
     Student student,
     int year, {
     bool upToCurrentMonth = true,
+    int? startMonth,
+    int? endMonth,
   }) {
     return FeeCalculator.yearSummary(
       student: student,
       year: year,
       payments: _payments,
       upToCurrentMonth: upToCurrentMonth,
+      startMonth: startMonth,
+      endMonth: endMonth,
     );
   }
 

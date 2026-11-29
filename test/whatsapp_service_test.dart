@@ -61,9 +61,9 @@ void main() {
       expect(text, contains('Student: Rahim Uddin'));
       expect(text, contains('Batch: HSC Batch A'));
       expect(text, contains('Month: Nov 2026'));
-      expect(text, contains('Paid Now: BDT 1,500'));
+      expect(text, contains('Payment Amount: BDT 1,500'));
       expect(text, contains('Month Status: Paid'));
-      expect(text, contains('Year-to-Date Due: BDT 0'));
+      expect(text, contains('Total Due: BDT 0'));
       expect(text, contains('Date: 29 Nov 2026, 04:05 PM'));
       expect(text, endsWith('Thank you.'));
     });
@@ -82,7 +82,7 @@ void main() {
       );
 
       expect(text, contains('Month Status: Partial (Due: BDT 500)'));
-      expect(text, contains('Year-to-Date Due: BDT 3,500'));
+      expect(text, contains('Total Due: BDT 3,500'));
     });
 
     test('formats decimals and a custom currency symbol', () {
@@ -98,8 +98,8 @@ void main() {
         currency: '৳',
       );
 
-      expect(text, contains('Paid Now: ৳ 1,250.50'));
-      expect(text, contains('Year-to-Date Due: ৳ 249.50'));
+      expect(text, contains('Payment Amount: ৳ 1,250.50'));
+      expect(text, contains('Total Due: ৳ 249.50'));
     });
   });
 

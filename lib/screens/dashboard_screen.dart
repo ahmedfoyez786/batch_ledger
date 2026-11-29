@@ -29,10 +29,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final years = provider.availableYears;
     final year = years.contains(_year) ? _year : years.first;
     final now = DateTime.now();
-    final monthForCard = year == now.year ? now.month : 12;
 
-    final collectedYear = provider.collectedInYear(year);
-    final collectedMonth = provider.collectedInMonth(year, monthForCard);
+    final collectedThisMonth = provider.collectedInMonth(
+      now.year,
+      now.month,
+    );
     final pending = provider.pendingForYear(year);
     final recent = provider.recentPayments(limit: 10);
 
@@ -72,12 +73,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Expanded(
                   child: StatCard(
-                    label: 'Collected $year',
-                    value: money(currency, collectedYear),
+                    label: 'Collected this month',
+                    value: money(currency, collectedThisMonth),
                     icon: Icons.savings_outlined,
                     accent: AppColors.paid,
-                    caption:
-                        '${shortMonth(monthForCard)}: ${money(currency, collectedMonth)}',
+                    caption: '${monthName(now.month)} ${now.year}',
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -88,8 +88,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: Icons.hourglass_bottom,
                     accent: AppColors.due,
                     caption: year == now.year
-                        ? 'Up to ${monthName(now.month)}'
-                        : 'Full year',
+                        ? 'Up to ${monthName(now.month)} $year'
+                        : 'Full year $year',
                   ),
                 ),
               ],

@@ -50,9 +50,9 @@ class WhatsAppService {
         'Student: $studentName\n'
         'Batch: $batchName\n'
         'Month: ${yearMonthLabel(year, month)}\n'
-        'Paid Now: $currency ${amountText(paidNow)}\n'
+        'Payment Amount: $currency ${amountText(paidNow)}\n'
         'Month Status: $status\n'
-        'Year-to-Date Due: $currency ${amountText(yearDue)}\n'
+        'Total Due: $currency ${amountText(yearDue)}\n'
         'Date: ${dateTimeLabel(sentAt)}\n'
         'Thank you.';
   }
