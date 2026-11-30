@@ -20,22 +20,28 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _year = DateTime.now().year;
+  int? _year;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<LedgerProvider>();
     final currency = provider.currency;
     final years = provider.availableYears;
-    final year = years.contains(_year) ? _year : years.first;
-    final now = DateTime.now();
+    final requestedYear = _year ?? provider.billingYear;
+    final year = years.contains(requestedYear) ? requestedYear : years.first;
+    final billed = provider.billableMonth;
 
-    final collectedThisMonth = provider.collectedInMonth(
-      now.year,
-      now.month,
+    final collectedLastMonth = provider.collectedInMonth(
+      billed.year,
+      billed.month,
     );
     final pending = provider.pendingForYear(year);
     final recent = provider.recentPayments(limit: 10);
+    final pendingCaption = year == billed.year
+        ? 'Up to ${monthName(billed.month)} $year'
+        : year < billed.year
+            ? 'Full year $year'
+            : 'Nothing billed yet';
 
     return Scaffold(
       appBar: AppBar(
@@ -73,11 +79,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Expanded(
                   child: StatCard(
-                    label: 'Collected this month',
-                    value: money(currency, collectedThisMonth),
+                    label: 'Collected last month',
+                    value: money(currency, collectedLastMonth),
                     icon: Icons.savings_outlined,
                     accent: AppColors.paid,
-                    caption: '${monthName(now.month)} ${now.year}',
+                    caption: '${monthName(billed.month)} ${billed.year}',
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -87,9 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     value: money(currency, pending),
                     icon: Icons.hourglass_bottom,
                     accent: AppColors.due,
-                    caption: year == now.year
-                        ? 'Up to ${monthName(now.month)} $year'
-                        : 'Full year $year',
+                    caption: pendingCaption,
                   ),
                 ),
               ],
@@ -184,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     if (student == null || !mounted) return;
 
-    final now = DateTime.now();
+    final now = provider.billableMonth;
     await PaymentBottomSheet.show(
       context,
       student: student,

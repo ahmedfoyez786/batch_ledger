@@ -33,9 +33,7 @@ class StudentDetailScreen extends StatefulWidget {
 }
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
-  int _year = DateTime.now().year;
-  int _startMonth = 1;
-  int _endMonth = 12;
+  int? _year;
   bool _busy = false;
 
   @override
@@ -53,12 +51,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final batch = provider.batchById(student.batchId);
     final currency = provider.currency;
     final years = provider.availableYears;
-    final year = years.contains(_year) ? _year : years.first;
-    final summary = provider.summaryFor(student, year,
-        startMonth: _startMonth, endMonth: _endMonth,
-        upToCurrentMonth: false);
+    final requestedYear = _year ?? provider.billingYear;
+    final year = years.contains(requestedYear) ? requestedYear : years.first;
+    final summary = provider.summaryFor(student, year);
     final payments = provider.paymentsOf(student.id ?? -1);
-    final now = DateTime.now();
+    final billed = provider.billableMonth;
 
     return Scaffold(
       appBar: AppBar(
@@ -105,8 +102,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 context,
                 student: student,
                 batch: batch,
-                year: now.year,
-                month: now.month,
+                year: billed.year,
+                month: billed.month,
               ),
               icon: const Icon(Icons.add),
               label: const Text('Add payment'),
@@ -125,8 +122,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             const SizedBox(height: 16),
             _yearSelector(years, year),
             const SizedBox(height: 10),
-            _monthRangeSelector(),
-            const SizedBox(height: 10),
             _grid(student: student, batch: batch, summary: summary, year: year),
             const SizedBox(height: 10),
             const Wrap(
@@ -136,6 +131,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 LegendDot(color: AppColors.paid, label: 'Paid'),
                 LegendDot(color: AppColors.partial, label: 'Partial'),
                 LegendDot(color: AppColors.due, label: 'Due'),
+                LegendDot(color: AppColors.upcoming, label: 'Upcoming'),
                 LegendDot(color: AppColors.notEnrolled, label: 'Not enrolled'),
               ],
             ),
@@ -202,65 +198,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   if (value != null) setState(() => _year = value);
                 },
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _monthRangeSelector() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        child: Row(
-          children: [
-            const Icon(Icons.calendar_today_outlined, size: 18),
-            const SizedBox(width: 8),
-            const Text('Month range'),
-            const Spacer(),
-            Row(
-              children: [
-                // Start month dropdown
-                // Start month dropdown
-                Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value: _startMonth,
-                      isExpanded: true,
-                      hint: const Text('From'),
-                      items: [
-                        for (var month = 1; month <= 12; month++)
-                          DropdownMenuItem(value: month, child: Text(monthName(month))),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _startMonth = value);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                // End month dropdown
-                Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value: _endMonth,
-                      isExpanded: true,
-                      hint: const Text('To'),
-                      items: [
-                        for (var month = 1; month <= 12; month++)
-                          DropdownMenuItem(value: month, child: Text(monthName(month))),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _endMonth = value);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -413,14 +350,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     setState(() => _busy = true);
     final provider = context.read<LedgerProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    final year = _year;
-    final summary = provider.summaryFor(
-      student,
-      year,
-      startMonth: _startMonth,
-      endMonth: _endMonth,
-      upToCurrentMonth: false,
-    );
+    final years = provider.availableYears;
+    final requestedYear = _year ?? provider.billingYear;
+    final year = years.contains(requestedYear) ? requestedYear : years.first;
+    final summary = provider.summaryFor(student, year);
 
     try {
       final bytes = await PdfService.yearStatement(
@@ -429,7 +362,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         summary: summary,
         currency: provider.currency,
         generatedAt: DateTime.now(),
-        upToCurrentMonth: false,
       );
       final name = 'BatchLedger_${safeFileName(student.name)}_$year.pdf';
       if (share) {

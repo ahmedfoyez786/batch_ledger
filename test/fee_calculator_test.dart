@@ -183,7 +183,7 @@ void main() {
       expect(window.end, 12);
     });
 
-    test('up to the current month clips the window', () {
+    test('up to the current month clips the window at the previous month', () {
       final window = FeeCalculator.expectedWindow(
         student: buildStudent(joiningMonth: 5),
         year: 2026,
@@ -192,7 +192,42 @@ void main() {
       );
 
       expect(window.start, 5);
-      expect(window.end, 8);
+      expect(window.end, 7); // August's fee is collected in September
+    });
+
+    test('the billable month is the previous calendar month', () {
+      expect(
+        FeeCalculator.billableThrough(DateTime(2026, 11, 30)),
+        (year: 2026, month: 10),
+      );
+      expect(
+        FeeCalculator.billableThrough(DateTime(2026, 1, 5)),
+        (year: 2025, month: 12),
+      );
+    });
+
+    test('a student who joined this month is not billed yet', () {
+      final window = FeeCalculator.expectedWindow(
+        student: buildStudent(joiningMonth: 11),
+        year: 2026,
+        upToCurrentMonth: true,
+        now: DateTime(2026, 11, 30),
+      );
+
+      expect(window.start, 0);
+      expect(window.end, 0);
+    });
+
+    test('a student joining four months back owes four months', () {
+      final window = FeeCalculator.expectedWindow(
+        student: buildStudent(joiningMonth: 7),
+        year: 2026,
+        upToCurrentMonth: true,
+        now: DateTime(2026, 11, 30),
+      );
+
+      expect(window.start, 7);
+      expect(window.end, 10);
     });
 
     test('a year before joining expects nothing', () {
@@ -220,7 +255,7 @@ void main() {
   });
 
   group('year summary', () {
-    test('up to the current month counts only elapsed months', () {
+    test('up to the current month counts only billed months', () {
       final summary = FeeCalculator.yearSummary(
         student: buildStudent(joiningMonth: 5),
         year: 2026,
@@ -233,10 +268,57 @@ void main() {
         now: DateTime(2026, 8, 15),
       );
 
-      expect(summary.expectedMonths, 4); // May, Jun, Jul, Aug
-      expect(summary.totalExpected, 6000);
+      expect(summary.expectedMonths, 3); // May, Jun, Jul
+      expect(summary.totalExpected, 4500);
       expect(summary.totalPaid, 3500);
-      expect(summary.remainingDue, 2500);
+      expect(summary.remainingDue, 1000);
+    });
+
+    test('postpaid window stops at October when today is 30 Nov', () {
+      final summary = FeeCalculator.yearSummary(
+        student: buildStudent(joiningMonth: 7),
+        year: 2026,
+        payments: const [],
+        upToCurrentMonth: true,
+        now: DateTime(2026, 11, 30),
+      );
+
+      expect(summary.expectedMonths, 4); // Jul, Aug, Sep, Oct
+      expect(summary.totalExpected, 6000);
+      expect(summary.remainingDue, 6000);
+      expect(summary.month(10).billed, isTrue);
+      expect(summary.month(11).billed, isFalse);
+      expect(summary.month(11).isUpcoming, isTrue);
+      expect(summary.month(12).isUpcoming, isTrue);
+      expect(
+        summary.dueMonths.map((ledger) => ledger.month).toList(),
+        [7, 8, 9, 10],
+      );
+    });
+
+    test('January bills the previous December', () {
+      final lastYear = FeeCalculator.yearSummary(
+        student: buildStudent(joiningMonth: 5),
+        year: 2026,
+        payments: const [],
+        upToCurrentMonth: true,
+        now: DateTime(2027, 1, 5),
+      );
+
+      expect(lastYear.expectedMonths, 8); // May through December
+      expect(lastYear.month(12).billed, isTrue);
+
+      final newYear = FeeCalculator.yearSummary(
+        student: buildStudent(joiningMonth: 5),
+        year: 2027,
+        payments: const [],
+        upToCurrentMonth: true,
+        now: DateTime(2027, 1, 5),
+      );
+
+      expect(newYear.expectedMonths, 0);
+      expect(newYear.month(1).billed, isFalse);
+      expect(newYear.dueMonths, isEmpty);
     });
 
     test('full year counts every month from joining to December', () {
@@ -322,7 +404,7 @@ void main() {
       expect(summary.remainingDue, 10500);
     });
 
-    test('due months list only enrolled unpaid months inside the window', () {
+    test('due months list only billed unpaid months inside the window', () {
       final summary = FeeCalculator.yearSummary(
         student: buildStudent(joiningMonth: 5),
         year: 2026,
@@ -333,9 +415,9 @@ void main() {
 
       expect(
         summary.dueMonths.map((ledger) => ledger.month).toList(),
-        [5, 7, 8],
+        [5, 7],
       );
-      expect(summary.dueInMonths, 4500);
+      expect(summary.dueInMonths, 3000);
     });
 
     test('a year before joining has no expected total', () {

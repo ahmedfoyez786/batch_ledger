@@ -35,15 +35,7 @@ class PdfService {
     required StudentYearSummary summary,
     required String currency,
     required DateTime generatedAt,
-    required bool upToCurrentMonth,
-    int? startMonth,
-    int? endMonth,
   }) async {
-    // Apply date range filtering if specified
-    final filteredMonths = startMonth != null || endMonth != null
-        ? _filterMonthsByRange(summary.months, startMonth, endMonth)
-        : summary.months;
-
     final document = pw.Document(
       title: 'BatchLedger statement - ${student.name}',
       author: 'BatchLedger',
@@ -57,7 +49,7 @@ class PdfService {
         build: (context) => [
           _header(
             'Annual Fee Statement',
-            '${summary.year}  •  ${upToCurrentMonth ? 'Up to current month' : 'Full year'}',
+            '${summary.year}  •  ${_scopeLabel(summary)}',
           ),
           _infoGrid([
             ('Student', student.name),
@@ -68,7 +60,7 @@ class PdfService {
             ('Status', student.isActive ? 'Active' : 'Inactive'),
           ]),
           pw.SizedBox(height: 14),
-          _monthTable(filteredMonths, currency),
+          _monthTable(summary.months, currency),
           pw.SizedBox(height: 14),
           _totals(summary, currency),
           pw.SizedBox(height: 12),
@@ -83,16 +75,11 @@ class PdfService {
     return document.save();
   }
 
-  /// Filters months to only include those within the specified range.
-  static List<MonthLedger> _filterMonthsByRange(
-      List<MonthLedger> months, int? startMonth, int? endMonth) {
-    if (startMonth == null && endMonth == null) return months;
-
-    return months.where((ledger) {
-      if (startMonth != null && ledger.month < startMonth) return false;
-      if (endMonth != null && ledger.month > endMonth) return false;
-      return true;
-    }).toList();
+  /// Human label for the months a statement covers.
+  static String _scopeLabel(StudentYearSummary summary) {
+    if (summary.windowEnd == 0) return 'No billable months yet';
+    if (summary.windowEnd == 12) return 'Full year ${summary.year}';
+    return 'Up to ${monthName(summary.windowEnd)} ${summary.year}';
   }
 
   // ---------------------------------------------------------------- receipt
@@ -381,6 +368,7 @@ class PdfService {
     ];
 
     for (final ledger in months) {
+      final upcoming = ledger.isUpcoming;
       rows.add(
         pw.TableRow(
           children: [
@@ -391,11 +379,15 @@ class PdfService {
                   : '—',
             ),
             _cell(ledger.isEnrolled ? amountText(ledger.paid) : '—'),
-            _cell(ledger.isEnrolled ? amountText(ledger.due) : '—'),
             _cell(
-              _statusLabel(ledger),
+              ledger.isEnrolled && !upcoming
+                  ? amountText(ledger.due)
+                  : '—',
+            ),
+            _cell(
+              upcoming ? 'Upcoming' : _statusLabel(ledger),
               bold: true,
-              color: _statusColor(ledger.status),
+              color: upcoming ? _grey : _statusColor(ledger.status),
             ),
           ],
         ),

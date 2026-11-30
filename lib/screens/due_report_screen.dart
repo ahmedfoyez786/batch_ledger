@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/fee_calculator.dart';
 import '../models/student_due.dart';
 import '../providers/ledger_provider.dart';
 import '../services/pdf_service.dart';
@@ -19,7 +20,7 @@ class DueReportScreen extends StatefulWidget {
 }
 
 class _DueReportScreenState extends State<DueReportScreen> {
-  int _year = DateTime.now().year;
+  int? _year;
   int? _batchId;
   bool _upToCurrentMonth = true;
   bool _busy = false;
@@ -29,7 +30,8 @@ class _DueReportScreenState extends State<DueReportScreen> {
     final provider = context.watch<LedgerProvider>();
     final currency = provider.currency;
     final years = provider.availableYears;
-    final year = years.contains(_year) ? _year : years.first;
+    final requestedYear = _year ?? provider.billingYear;
+    final year = years.contains(requestedYear) ? requestedYear : years.first;
     final batchId = provider.batchById(_batchId) == null ? null : _batchId;
     final entries = provider.dueEntries(
       year: year,
@@ -240,9 +242,14 @@ class _DueReportScreenState extends State<DueReportScreen> {
     final provider = context.read<LedgerProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final now = DateTime.now();
-    final scope = _upToCurrentMonth
-        ? 'Up to ${monthName(now.month)} $year'
-        : 'Full year $year';
+    final billed = FeeCalculator.billableThrough(now);
+    final scope = !_upToCurrentMonth
+        ? 'Full year $year'
+        : year == billed.year
+            ? 'Up to ${monthName(billed.month)} $year'
+            : year < billed.year
+                ? 'Full year $year'
+                : 'Nothing billed yet';
 
     try {
       final bytes = await PdfService.dueSummary(

@@ -14,13 +14,15 @@ on the phone.
 - **Students** — name, WhatsApp number, per-student fee, and a **joining month**
   so a student who joins in May is never shown as due for January–April.
 - **12-month ledger** — Jan–Dec grid per student, colour coded:
-  green = paid, amber = partial, red = due, grey = not enrolled.
+  green = paid, amber = partial, red = due, blue = upcoming, grey = not
+  enrolled. Fees are **postpaid**: a month's fee is collected during the
+  following month, so November's tile turns "due" on 1 December.
   Several partial payments for one month are summed automatically, and paying
   more than the balance is stored as an advance.
 - **Instant WhatsApp receipt** — the app opens the guardian's chat with a
   pre-filled receipt using the free `wa.me` deep link. No WhatsApp Business API,
   no per-message fees.
-- **Due report** — filter by year, batch, and scope ("up to current month" or
+- **Due report** — filter by year, batch, and scope ("up to last month" or
   "full year"), sorted highest balance first, with a one-tap WhatsApp reminder.
 - **PDF proof** — A4 annual statement per student, a due summary report, and a
   printable receipt. Share through the native share sheet or print directly.

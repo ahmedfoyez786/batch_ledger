@@ -13,8 +13,11 @@ class MonthGridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppColors.forStatus(ledger.status);
-    final background = AppColors.tintForStatus(ledger.status);
+    final upcoming = ledger.isUpcoming;
+    final color = upcoming ? AppColors.upcoming : AppColors.forStatus(ledger.status);
+    final background = upcoming
+        ? AppColors.upcomingTint
+        : AppColors.tintForStatus(ledger.status);
     final enrolled = ledger.isEnrolled;
 
     return Semantics(
@@ -94,7 +97,7 @@ class MonthGridTile extends StatelessWidget {
       case MonthStatus.partial:
         return 'part';
       case MonthStatus.unpaid:
-        return 'due';
+        return ledger.billed ? 'due' : 'upcoming';
     }
   }
 
@@ -108,7 +111,9 @@ class MonthGridTile extends StatelessWidget {
       case MonthStatus.partial:
         return '$month, partially paid, ${amountText(ledger.due)} due';
       case MonthStatus.unpaid:
-        return '$month, unpaid, ${amountText(ledger.due)} due';
+        return ledger.billed
+            ? '$month, unpaid, ${amountText(ledger.due)} due'
+            : '$month, upcoming, ${amountText(ledger.due)} expected';
     }
   }
 }

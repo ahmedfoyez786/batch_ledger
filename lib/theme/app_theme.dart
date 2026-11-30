@@ -11,6 +11,10 @@ class AppColors {
   static const Color due = Color(0xFFC62828);
   static const Color notEnrolled = Color(0xFF9E9E9E);
 
+  /// Enrolled but not billable yet (postpaid: due from next month).
+  static const Color upcoming = Color(0xFF1565C0);
+  static const Color upcomingTint = Color(0xFFE3F2FD);
+
   static Color forStatus(MonthStatus status) {
     switch (status) {
       case MonthStatus.paid:

@@ -20,6 +20,7 @@ class MonthLedger {
     required this.fee,
     required this.paid,
     required this.status,
+    this.billed = true,
   });
 
   final int year;
@@ -28,7 +29,18 @@ class MonthLedger {
   final double paid;
   final MonthStatus status;
 
+  /// Whether this month's fee has already fallen due.
+  ///
+  /// Fees are postpaid: the fee for month M is billable from the 1st of M+1.
+  /// Months after the latest billable month are still [status] unpaid/partial
+  /// but are not owed yet, so they are excluded from dues.
+  final bool billed;
+
   bool get isEnrolled => status != MonthStatus.notEnrolled;
+
+  /// Enrolled, not fully paid, and not billable yet.
+  bool get isUpcoming =>
+      isEnrolled && !billed && status == MonthStatus.unpaid;
 
   double get due {
     switch (status) {
@@ -73,13 +85,10 @@ class StudentYearSummary {
 
   MonthLedger month(int monthNumber) => months[monthNumber - 1];
 
-  /// Enrolled months inside the expected window that still owe money.
+  /// Enrolled months that have fallen due and still owe money.
   List<MonthLedger> get dueMonths {
     return months.where((ledger) {
-      return ledger.isEnrolled &&
-          ledger.due > 0 &&
-          ledger.month >= windowStart &&
-          ledger.month <= windowEnd;
+      return ledger.isEnrolled && ledger.billed && ledger.due > 0;
     }).toList();
   }
 
@@ -164,10 +173,20 @@ class FeeCalculator {
     );
   }
 
+  /// The last calendar month whose fee is now payable.
+  ///
+  /// BatchLedger uses a postpaid model: a month's fee is collected during the
+  /// following month. On 30 Nov 2026 the billable month is October 2026; on
+  /// 5 Jan 2027 it is December 2026.
+  static ({int year, int month}) billableThrough(DateTime now) {
+    final previous = DateTime(now.year, now.month - 1);
+    return (year: previous.year, month: previous.month);
+  }
+
   /// Months that count towards the expected fee for [year].
   ///
-  /// [upToCurrentMonth] clips the window at today's month; otherwise the whole
-  /// year up to December is counted.
+  /// [upToCurrentMonth] clips the window at the latest billable month (the
+  /// previous calendar month); otherwise the whole year up to December counts.
   static ({int start, int end}) expectedWindow({
     required Student student,
     required int year,
@@ -181,11 +200,14 @@ class FeeCalculator {
     var end = 12;
 
     if (upToCurrentMonth) {
-      if (year > today.year) {
+      final billed = billableThrough(today);
+      if (year > billed.year) {
+        // Nothing in this year has been billed yet.
         end = 0;
-      } else if (year == today.year) {
-        end = today.month;
+      } else if (year == billed.year) {
+        end = billed.month;
       }
+      // A past year is fully billed, so end stays at December.
     }
 
     if (end < start) return (start: 0, end: 0);
@@ -198,8 +220,6 @@ class FeeCalculator {
     required List<Payment> payments,
     required bool upToCurrentMonth,
     DateTime? now,
-    int? startMonth,
-    int? endMonth,
   }) {
     final window = expectedWindow(
       student: student,
@@ -208,70 +228,49 @@ class FeeCalculator {
       now: now,
     );
 
-    // If window starts at 0, no months are expected (year before joining)
-    if (window.start == 0) {
-      return StudentYearSummary(
+    final months = <MonthLedger>[];
+    for (var month = 1; month <= 12; month++) {
+      final ledger = monthLedger(
+        student: student,
         year: year,
-        months: List<MonthLedger>.filled(12, MonthLedger(
-          year: year,
-          month: 0,
-          fee: student.monthlyFee,
-          paid: 0,
-          status: MonthStatus.notEnrolled,
-        )),
-        expectedMonths: 0,
-        totalExpected: 0,
-        totalPaid: 0,
-        remainingDue: 0,
-        windowStart: 0,
-        windowEnd: 0,
+        month: month,
+        payments: payments,
+      );
+      months.add(
+        MonthLedger(
+          year: ledger.year,
+          month: ledger.month,
+          fee: ledger.fee,
+          paid: ledger.paid,
+          status: ledger.status,
+          billed: window.start != 0 &&
+              month >= window.start &&
+              month <= window.end,
+        ),
       );
     }
 
-    // Apply date range filtering: adjust windowStart/windowEnd
-    final effectiveStart = startMonth ?? window.start;
-    final effectiveEnd = endMonth ?? window.end;
+    var totalPaid = 0.0;
+    for (final payment in payments) {
+      if (payment.studentId == student.id && payment.year == year) {
+        totalPaid += payment.amountPaid;
+      }
+    }
+    totalPaid = round2(totalPaid);
 
-    // Clamp to valid 1-12 range
-    final clampedStart = effectiveStart.clamp(1, 12);
-    final clampedEnd = effectiveEnd.clamp(1, 12);
-
-    // Adjust count based on the effective window
-    final adjustedCount = clampedStart <= clampedEnd
-        ? clampedEnd - clampedStart + 1
-        : 0;
-
-    // Generate all 12 months
-    final allMonths = <MonthLedger>[
-      for (var month = 1; month <= 12; month++)
-        monthLedger(
-          student: student,
-          year: year,
-          month: month,
-          payments: payments,
-        ),
-    ];
-
-    // Apply date range filtering: filter months for display
-    final filteredMonths = startMonth != null || endMonth != null
-        ? allMonths.where((ledger) =>
-            ledger.month >= clampedStart && ledger.month <= clampedEnd,
-          ).toList()
-        : allMonths;
-
-    final totalExpected = round2(student.monthlyFee * adjustedCount);
-    final totalPaid = filteredMonths.fold<double>(0, (sum, ledger) => sum + ledger.paid);
+    final count = window.start == 0 ? 0 : window.end - window.start + 1;
+    final totalExpected = round2(student.monthlyFee * count);
     final remainingDue = round2(math.max(0, totalExpected - totalPaid));
 
     return StudentYearSummary(
       year: year,
-      months: filteredMonths,
-      expectedMonths: adjustedCount,
+      months: months,
+      expectedMonths: count,
       totalExpected: totalExpected,
       totalPaid: totalPaid,
       remainingDue: remainingDue,
-      windowStart: clampedStart,
-      windowEnd: clampedEnd,
+      windowStart: window.start,
+      windowEnd: window.end,
     );
   }
 }

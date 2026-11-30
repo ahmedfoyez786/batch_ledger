@@ -44,6 +44,14 @@ class LedgerProvider extends ChangeNotifier {
 
   int get currentYear => DateTime.now().year;
 
+  /// The month whose fee is being collected right now (postpaid: last month).
+  ({int year, int month}) get billableMonth =>
+      FeeCalculator.billableThrough(DateTime.now());
+
+  /// Year that should be selected by default: the year of the billable month,
+  /// so December's dues stay visible when the calendar flips to January.
+  int get billingYear => billableMonth.year;
+
   List<Student> get activeStudents =>
       _students.where((student) => student.isActive).toList();
 
@@ -112,6 +120,7 @@ class LedgerProvider extends ChangeNotifier {
   List<int> get availableYears {
     final years = <int>{
       DateTime.now().year,
+      billingYear,
       ..._students.map((student) => student.joiningYear),
       ..._payments.map((payment) => payment.year),
     };
@@ -125,22 +134,19 @@ class LedgerProvider extends ChangeNotifier {
     Student student,
     int year, {
     bool upToCurrentMonth = true,
-    int? startMonth,
-    int? endMonth,
   }) {
     return FeeCalculator.yearSummary(
       student: student,
       year: year,
       payments: _payments,
       upToCurrentMonth: upToCurrentMonth,
-      startMonth: startMonth,
-      endMonth: endMonth,
     );
   }
 
-  /// Outstanding balance for the current year, up to today's month.
+  /// Outstanding balance for the current billing year, up to the latest
+  /// billable month (postpaid: last month's fee).
   double dueNow(Student student) {
-    return summaryFor(student, currentYear).remainingDue;
+    return summaryFor(student, billingYear).remainingDue;
   }
 
   double collectedInMonth(int year, int month) {
