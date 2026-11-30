@@ -30,6 +30,16 @@ String dateTimeLabel(DateTime value) =>
 
 String dayLabel(DateTime value) => DateFormat('dd MMM yyyy').format(value);
 
+/// Human-readable size for a Google Drive backup file.
+String fileSizeLabel(int? bytes) {
+  if (bytes == null || bytes <= 0) return 'unknown size';
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
 /// Keeps generated file names safe on every platform.
 String safeFileName(String input) {
   final cleaned = input.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');

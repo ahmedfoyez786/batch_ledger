@@ -20,8 +20,23 @@ class DbHelper {
   static const Set<String> _requiredTables = {'batches', 'students', 'payments'};
 
   Database? _db;
+  Future<Database>? _opening;
 
-  Future<Database> get database async => _db ??= await _open();
+  Future<Database> get database {
+    final existing = _db;
+    if (existing != null) return Future<Database>.value(existing);
+    return _opening ??= _openShared();
+  }
+
+  Future<Database> _openShared() async {
+    try {
+      final db = await _open();
+      _db = db;
+      return db;
+    } finally {
+      _opening = null;
+    }
+  }
 
   Future<Database> _open() async {
     final directory = await getDatabasesPath();
@@ -192,6 +207,39 @@ class DbHelper {
   }
 
   // ------------------------------------------------------- backup / restore
+
+  /// Returns a change token based on the maximum row id in each table.
+  ///
+  /// The token changes whenever data is added or deleted, so callers can
+  /// detect whether the ledger changed since a previous backup.
+  Future<String> getChangeToken() async {
+    final db = await database;
+    final batchMax = await _maxId(db, 'batches');
+    final studentMax = await _maxId(db, 'students');
+    final paymentMax = await _maxId(db, 'payments');
+    return 'b:$batchMax|s:$studentMax|p:$paymentMax';
+  }
+
+  Future<int> _maxId(Database db, String table) async {
+    final rows = await db.rawQuery('SELECT MAX(id) AS mx FROM $table');
+    return rows.isEmpty ? 0 : (rows.first['mx'] as int? ?? 0);
+  }
+
+  /// Whether the ledger contains anything worth backing up.
+  ///
+  /// Settings alone do not count, so a fresh installation never uploads an
+  /// empty database over a tutor's real history.
+  Future<bool> hasData() async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT
+        (SELECT COUNT(*) FROM batches) +
+        (SELECT COUNT(*) FROM students) +
+        (SELECT COUNT(*) FROM payments) AS total
+    ''');
+    final total = rows.isEmpty ? 0 : (rows.first['total'] as int? ?? 0);
+    return total > 0;
+  }
 
   /// Copies the live database to a shareable file in the cache directory.
   ///

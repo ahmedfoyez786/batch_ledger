@@ -27,7 +27,9 @@ on the phone.
 - **PDF proof** — A4 annual statement per student, a due summary report, and a
   printable receipt. Share through the native share sheet or print directly.
 - **Backup / restore** — export the `.db` file to Drive, iCloud or WhatsApp, and
-  restore it later. The previous database is kept as a safety copy.
+  restore it later. Connect Google Drive for automatic daily backups in a
+  visible `BatchLedger Backups` folder (kept for your lifetime), plus manual
+  restore on any device. The previous database is kept as a safety copy.
 
 ## Screens
 
@@ -110,6 +112,69 @@ requires an Apple Developer signing identity and a provisioning profile.
   from Flutter (24), which satisfies all plugins.
 - **iOS** — `LSApplicationQueriesSchemes` contains `whatsapp` and `https`.
 
+## Google Drive backup
+
+BatchLedger can keep automatic daily copies of your ledger in Google Drive at
+no cost to you (the files use your own Drive quota). Backups live in a visible
+folder so they survive reinstall or device loss:
+
+```text
+My Drive / BatchLedger Backups /
+  batchledger_2026-11-30_143000.db
+  batchledger_2026-11-29_140000.db
+```
+
+### What you get
+
+- **Connect Google account** — sign in once; your email is shown on screen.
+- **Back up now** — upload a fresh copy of the database on demand.
+- **Last backup** — time of the most recent successful upload.
+- **Automatic backup** — on/off switch. When on, BatchLedger uploads at most
+  once per day whenever you open the app, plus a best-effort background task on
+  Android (WorkManager). Android may delay background work to save battery,
+  but opening the app always runs the daily check.
+- **Restore from Google Drive** — choose any stored backup by date and size.
+- **Retention** — the latest 30 daily backups are kept forever, plus the newest
+  backup from every calendar month. Older backups are removed automatically.
+
+### One-time setup (you must do this)
+
+Google Drive backup needs an OAuth client ID that BatchLedger does not ship.
+You have to create it yourself:
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/).
+2. Create a project and enable the **Google Drive API**.
+3. Configure the **OAuth consent screen** (External, free).
+4. Create an **OAuth 2.0 Client ID** for **Android** with package name
+   `com.batchledger.batch_ledger` and the signing certificate SHA-1 of your
+   build keystore (the debug key for local builds, your release keystore for
+   releases).
+5. Create an **OAuth 2.0 Client ID** for **iOS** (bundle ID
+   `com.batchledger.batch_ledger`) if you build for iPhone.
+6. Rebuild with the client IDs:
+
+```bash
+flutter build apk --release \
+  --dart-define=GOOGLE_DRIVE_SERVER_CLIENT_ID=YOUR_ANDROID_WEB_CLIENT_ID \
+  --dart-define=GOOGLE_DRIVE_IOS_CLIENT_ID=YOUR_IOS_CLIENT_ID
+```
+
+CI uses GitHub secrets `GOOGLE_DRIVE_SERVER_CLIENT_ID` and
+`GOOGLE_DRIVE_IOS_CLIENT_ID` automatically. Never commit real client IDs or
+secrets.
+
+### Privacy and limits
+
+- Backups contain student names and WhatsApp numbers. They are stored in your
+  private Google Drive, are not password protected, and are only visible to
+  you unless you share the folder. Keep your Google account secure.
+- The app only sees files inside `BatchLedger Backups`; your other Drive files
+  stay private. It uses the non-sensitive `drive.file` scope only.
+- "Daily" is best-effort, not an exact midnight schedule.
+- iOS background execution is less reliable; backups run when the app opens.
+- If you revoke Google access or change accounts, reconnect in Settings.
+- Manual "Export backup" / "Restore backup" still works as a fallback.
+
 ## Notes and limits
 
 - **WhatsApp deep links need a real device.** `wa.me` cannot be exercised in
@@ -126,7 +191,7 @@ requires an Apple Developer signing identity and a provisioning profile.
 
 ## Tests
 
-`flutter test` runs 44 tests across four files:
+`flutter test` runs tests across five files:
 
 | File | Covers |
 | --- | --- |
@@ -134,6 +199,7 @@ requires an Apple Developer signing identity and a provisioning profile.
 | `test/whatsapp_service_test.dart` | phone normalisation, receipt/reminder text, `wa.me` URI building |
 | `test/db_helper_test.dart` | the real SQLite schema via `sqflite_common_ffi`: CRUD, cascade deletes, foreign-key enforcement, settings |
 | `test/app_smoke_test.dart` | drives the real widget tree at phone size and records a payment end to end |
+| `test/backup_retention_test.dart` | Google Drive retention: keep latest 30 dailies plus newest monthly backup |
 
 ## Build notes
 
