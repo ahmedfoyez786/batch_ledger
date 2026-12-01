@@ -1,6 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Required for Google Drive backup upload/download and OAuth. -->
-    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="BatchLedger"
         android:name="${applicationName}"

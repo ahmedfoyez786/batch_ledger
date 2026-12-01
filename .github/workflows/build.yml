@@ -48,9 +48,7 @@ jobs:
         run: flutter test
 
       - name: Build release APK
-        run: flutter build apk --release \
-          --dart-define=GOOGLE_DRIVE_SERVER_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_SERVER_CLIENT_ID }} \
-          --dart-define=GOOGLE_DRIVE_IOS_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_IOS_CLIENT_ID }}
+        run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

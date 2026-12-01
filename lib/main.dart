@@ -6,9 +6,6 @@ import 'screens/batches_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/due_report_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/drive_restore_sheet.dart';
-import 'services/backup_scheduler.dart';
-import 'services/google_drive_backup_service.dart';
 import 'services/local_backup_scheduler.dart';
 import 'services/local_backup_service.dart';
 import 'theme/app_theme.dart';
@@ -62,16 +59,7 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _startupBackupCheck() async {
     // Capture state before any await, so BuildContext is not used across an
     // async gap.
-    final provider = context.read<LedgerProvider>();
-    final driveService = GoogleDriveBackupService.instance;
     final localService = LocalBackupService.instance;
-
-    // Initialize WorkManager and register the daily Drive backup task.
-    await BackupScheduler.instance.initialize();
-    await BackupScheduler.instance.syncSchedule();
-
-    // On an app open, run a best-effort automatic Drive backup (max once per 20h).
-    await BackupScheduler.instance.onAppOpened();
 
     // Initialize the local backup service and run the midnight backup check.
     await localService.initialize();
@@ -79,27 +67,7 @@ class _HomeShellState extends State<HomeShell> {
 
     if (!mounted) return;
 
-    // First-launch restore prompt: if the ledger is empty and the user hasn't
-    // already seen this prompt, ask whether they want to restore from Drive.
-    try {
-      await driveService.initialize();
-      final isEmpty =
-          provider.batches.isEmpty &&
-          provider.students.isEmpty &&
-          provider.recentPayments(limit: 100000).isEmpty;
-      final alreadyPrompted = await driveService.wasRestorePromptShown();
-      if (isEmpty && !alreadyPrompted && driveService.isConfigured) {
-        await driveService.markRestorePromptShown();
-        if (mounted) {
-          await showDriveRestoreSheet(context, firstRun: true);
-          if (mounted) setState(() {});
-        }
-      }
-    } catch (error) {
-      debugPrint('Startup backup check failed: $error');
-    } finally {
-      if (mounted) setState(() => _startupChecked = true);
-    }
+    if (mounted) setState(() => _startupChecked = true);
   }
 
   @override

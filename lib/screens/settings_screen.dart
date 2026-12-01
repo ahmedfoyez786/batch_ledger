@@ -7,12 +7,9 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../providers/ledger_provider.dart';
-import '../services/google_drive_backup_service.dart';
 import '../services/local_backup_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
-import 'drive_restore_sheet.dart';
-import 'google_drive_backup_screen.dart';
 
 /// Currency, backup/restore and app information.
 class SettingsScreen extends StatefulWidget {
@@ -24,7 +21,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _currency = TextEditingController();
-  final _drive = GoogleDriveBackupService.instance;
   final _local = LocalBackupService.instance;
   List<FileSystemEntity> _localFiles = const [];
   bool _initialized = false;
@@ -38,7 +34,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadStatus() async {
     try {
-      await _drive.initialize();
       await _local.initialize();
       await _refreshLocalFiles();
     } catch (error) {
@@ -125,26 +120,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ListenableBuilder(
-            listenable: _drive,
-            builder: (context, _) {
-              final connected = _drive.isConnected;
-              return Card(
-                child: ListTile(
-                  leading: Icon(
-                    connected
-                        ? Icons.cloud_done_outlined
-                        : Icons.cloud_outlined,
-                  ),
-                  title: const Text('Google Drive backup'),
-                  subtitle: Text(_driveSubtitle()),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openDriveBackup,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
           _LocalBackupSection(
             service: _local,
             files: _localFiles,
@@ -179,16 +154,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _restoreBackup,
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.cloud_download_outlined),
-                  title: const Text('Restore from Google Drive'),
-                  subtitle: const Text(
-                    'Choose a backup from My Drive > BatchLedger Backups',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _restoreFromDrive,
-                ),
               ],
             ),
           ),
@@ -213,12 +178,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Everything lives in one SQLite file on this phone. Connect '
-                    'Google Drive for an automatic daily copy, or set a local '
-                    'backup folder (e.g. inside OneDrive or Google Drive sync) '
-                    'for automatic daily copies there, or export a manual '
-                    'backup at the end of every month. Restoring keeps the '
-                    'previous database as a safety copy.',
+                    'Everything lives in one SQLite file on this phone. Set a '
+                    'local backup folder (e.g. inside OneDrive or Google Drive '
+                    'sync) for automatic daily copies there, or export a '
+                    'manual backup at the end of every month. Restoring keeps '
+                    'the previous database as a safety copy.',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 10),
@@ -342,42 +306,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  String _driveSubtitle() {
-    if (!_drive.isSupportedPlatform) {
-      return 'Available in the Android and iOS apps';
-    }
-    if (!_drive.isConfigured) {
-      return 'Not configured in this build';
-    }
-    if (!_drive.isConnected) {
-      return 'Connect a Google account for automatic daily backups';
-    }
-    final last = _drive.lastBackupAt;
-    final label = last == null ? 'No backup yet' : dateTimeLabel(last);
-    return _drive.autoBackupEnabled ? 'Automatic on · Last backup: $label'
-        : 'Automatic off · Last backup: $label';
-  }
-
-  Future<void> _openDriveBackup() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const GoogleDriveBackupScreen(),
-      ),
-    );
-  }
-
-  Future<void> _restoreFromDrive() async {
-    try {
-      await showDriveRestoreSheet(context);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(describeBackupError(error))),
-        );
-      }
     }
   }
 
