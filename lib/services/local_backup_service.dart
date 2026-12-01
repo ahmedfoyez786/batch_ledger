@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
 
 import '../database/db_helper.dart';
+import 'backup_storage.dart';
 
 /// Settings keys for local folder backups.
 const String _localFolderKey = 'local_backup_folder';
+const String _localFolderNameKey = 'local_backup_folder_name';
 const String _localAutoBackupKey = 'local_auto_backup';
 const String _localLastBackupKey = 'local_last_backup_at';
 const String _localChangeTokenKey = 'local_change_token';
@@ -24,14 +24,12 @@ class LocalBackupResult {
     this.message,
     this.fileName,
     this.bytes,
-    this.file,
   });
 
   final LocalBackupStatus status;
   final String? message;
   final String? fileName;
   final int? bytes;
-  final File? file;
 
   bool get success => status == LocalBackupStatus.backedUp;
 }
@@ -48,14 +46,17 @@ class LocalBackupException implements Exception {
   String toString() => message;
 }
 
-/// Manages automatic and manual backups to the Downloads folder.
+/// Manages automatic and manual backups to a folder the tutor chooses.
 ///
-/// BatchLedger writes timestamped `.db` copies to the device's Downloads
-/// folder once a day at midnight, but only if the ledger data changed since
-/// the last backup. Only the latest [_maxLocalBackups] files are kept.
+/// The folder is picked with the system folder picker. On Android that folder
+/// may be anywhere the system allows — internal storage, an SD card, or a
+/// cloud folder such as Google Drive, OneDrive or Dropbox. Files are written
+/// through the Storage Access Framework, so cloud providers upload them on
+/// their own; no account setup or OAuth is needed inside BatchLedger.
 ///
-/// Configure your cloud sync app (OneDrive, Google Drive, Dropbox) to sync
-/// the Downloads folder so your backups are copied to the cloud for free.
+/// A timestamped `.db` copy is written once a day at midnight, but only if the
+/// ledger data changed since the last backup. Only the latest
+/// [_maxLocalBackups] files are kept.
 class LocalBackupService extends ChangeNotifier {
   LocalBackupService._();
 
@@ -63,17 +64,22 @@ class LocalBackupService extends ChangeNotifier {
 
   final DbHelper _db = DbHelper.instance;
 
-  String? _folderPath;
+  String? _folderLocation;
+  String? _folderName;
   bool _autoBackupEnabled = false;
   DateTime? _lastBackupAt;
   String? _changeTokenAtLastBackup;
   bool _loaded = false;
 
-  /// The backup folder path, or null if none chosen.
-  String? get folderPath => _folderPath;
+  /// Where backups are written: a SAF tree URI on Android, a path on iOS.
+  String? get folderLocation => _folderLocation;
+
+  /// Display name of the chosen folder, for the settings screen.
+  String? get folderName => _folderName;
 
   /// Whether a backup folder has been chosen.
-  bool get isConfigured => _folderPath != null && _folderPath!.trim().isNotEmpty;
+  bool get isConfigured =>
+      _folderLocation != null && _folderLocation!.trim().isNotEmpty;
 
   /// Whether automatic daily backup is enabled.
   bool get autoBackupEnabled => _autoBackupEnabled;
@@ -82,12 +88,20 @@ class LocalBackupService extends ChangeNotifier {
   DateTime? get lastBackupAt => _lastBackupAt;
 
   /// Whether local backup is supported on this platform (mobile only).
-  bool get isSupportedPlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get isSupportedPlatform =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  /// Whether backups live in the app's own folder instead of a folder the
+  /// tutor picks. True on iOS, where the system gives apps no writable folder
+  /// outside their own sandbox.
+  bool get usesAppFolder => !kIsWeb && Platform.isIOS;
 
   /// Loads saved settings from the database.
   Future<void> initialize() async {
     if (_loaded) return;
-    _folderPath = _nullIfBlank(await _db.getSetting(_localFolderKey));
+    _folderLocation = _nullIfBlank(await _db.getSetting(_localFolderKey));
+    _folderName = _nullIfBlank(await _db.getSetting(_localFolderNameKey)) ??
+        _fallbackFolderName(_folderLocation);
     _autoBackupEnabled = (await _db.getSetting(_localAutoBackupKey)) == '1';
     final last = await _db.getSetting(_localLastBackupKey);
     _lastBackupAt = DateTime.tryParse(last ?? '')?.toLocal();
@@ -97,12 +111,10 @@ class LocalBackupService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sets the backup folder to the device's Downloads folder.
+  /// Lets the tutor pick the backup folder with the system folder picker.
   ///
-  /// This is a real filesystem path that works with file operations. Your
-  /// cloud sync app (OneDrive, Google Drive, Dropbox) can be configured to
-  /// sync this folder so backups are copied to the cloud automatically.
-  Future<void> configureDownloadsFolder() async {
+  /// Returns false when the picker was cancelled.
+  Future<bool> chooseFolder() async {
     await initialize();
     if (!isSupportedPlatform) {
       throw const LocalBackupException(
@@ -110,34 +122,24 @@ class LocalBackupService extends ChangeNotifier {
       );
     }
 
-    final directory = await getDownloadsDirectory();
-    if (directory == null) {
-      throw const LocalBackupException(
-        'Could not access the Downloads folder on this device.',
-      );
-    }
+    final folder = await BackupStorage.pickFolder();
+    if (folder == null) return false;
 
-    // Verify we can write to it.
-    final testFile = File(p.join(directory.path, '.batchledger_write_test'));
-    try {
-      await testFile.writeAsString('test');
-      await testFile.delete();
-    } catch (_) {
-      throw const LocalBackupException(
-        'BatchLedger cannot write to the Downloads folder.',
-      );
-    }
-
-    _folderPath = directory.path;
-    await _db.setSetting(_localFolderKey, directory.path);
+    _folderLocation = folder.location;
+    _folderName = folder.name;
+    await _db.setSetting(_localFolderKey, folder.location);
+    await _db.setSetting(_localFolderNameKey, folder.name);
     notifyListeners();
+    return true;
   }
 
   /// Clears the chosen backup folder and turns automatic backup off.
   Future<void> clearFolder() async {
-    _folderPath = null;
+    _folderLocation = null;
+    _folderName = null;
     _autoBackupEnabled = false;
     await _db.setSetting(_localFolderKey, '');
+    await _db.setSetting(_localFolderNameKey, '');
     await _db.setSetting(_localAutoBackupKey, '0');
     notifyListeners();
   }
@@ -148,30 +150,12 @@ class LocalBackupService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns the current change token for the ledger.
-  ///
-  /// This is based on the maximum row id in each table, so it changes whenever
-  /// data is added or deleted.
-  Future<String> _currentChangeToken() async {
-    final db = await _db.database;
-    final batchMax = await _maxId(db, 'batches');
-    final studentMax = await _maxId(db, 'students');
-    final paymentMax = await _maxId(db, 'payments');
-    return 'b:$batchMax|s:$studentMax|p:$paymentMax';
-  }
-
-  Future<int> _maxId(Database db, String table) async {
-    final rows = await db.rawQuery('SELECT MAX(id) AS mx FROM $table');
-    return rows.isEmpty ? 0 : (rows.first['mx'] as int? ?? 0);
-  }
-
   /// Whether a backup is due: past midnight since last backup, and data changed.
   bool _isBackupDue() {
     if (!_autoBackupEnabled) return false;
     final last = _lastBackupAt;
     if (last == null) return true;
     final now = DateTime.now();
-    // Past midnight on a different day than the last backup.
     final lastMidnight = DateTime(last.year, last.month, last.day);
     final nowMidnight = DateTime(now.year, now.month, now.day);
     return nowMidnight.isAfter(lastMidnight);
@@ -179,42 +163,44 @@ class LocalBackupService extends ChangeNotifier {
 
   /// Whether the ledger data has changed since the last successful backup.
   Future<bool> _dataChangedSinceLastBackup() async {
-    final token = await _currentChangeToken();
+    final token = await _db.getChangeToken();
     return token != _changeTokenAtLastBackup;
   }
 
-  /// Lists local `.db` backup files in the chosen folder, newest first.
-  Future<List<FileSystemEntity>> listLocalBackups() async {
+  /// Lists `.db` backup files in the chosen folder, newest first.
+  Future<List<BackupFile>> listLocalBackups() async {
     await initialize();
-    if (!isConfigured) return const <FileSystemEntity>[];
+    final location = _folderLocation;
+    if (location == null || location.trim().isEmpty) {
+      return const <BackupFile>[];
+    }
 
-    final directory = Directory(_folderPath!);
-    if (!await directory.exists()) return const <FileSystemEntity>[];
+    List<BackupFile> files;
+    try {
+      files = await BackupStorage.list(location);
+    } catch (error) {
+      debugPrint('Could not list local backups: $error');
+      return const <BackupFile>[];
+    }
 
-    final files = directory.listSync()
-        .whereType<File>()
-        .where((file) => p.extension(file.path) == '.db'
-            && p.basename(file.path).startsWith('batchledger_backup_'))
-        .toList();
-
-    files.sort((a, b) {
-      final aStat = a.statSync();
-      final bStat = b.statSync();
-      return bStat.modified.compareTo(aStat.modified);
-    });
-
-    return files;
-  }
-
-  /// Deletes a local backup file.
-  Future<void> deleteLocalBackup(FileSystemEntity file) async {
-    if (await file.exists()) await file.delete();
-    notifyListeners();
+    final backups = files
+        .where((file) =>
+            p.extension(file.name) == '.db' &&
+            p.basename(file.name).startsWith('batchledger_backup_'))
+        .toList()
+      ..sort((a, b) {
+        final byTime = b.modified.compareTo(a.modified);
+        if (byTime != 0) return byTime;
+        // Names embed the timestamp, so they break ties when a provider does
+        // not report a modification time.
+        return b.name.compareTo(a.name);
+      });
+    return backups;
   }
 
   /// Performs a manual backup to the chosen folder.
   Future<LocalBackupResult> backupNow() async {
-    return _performBackup(interactive: true);
+    return _performBackup();
   }
 
   /// Runs the scheduled midnight backup if due.
@@ -241,12 +227,13 @@ class LocalBackupService extends ChangeNotifier {
         message: 'No data changed since last backup.',
       );
     }
-    return _performBackup(interactive: false);
+    return _performBackup();
   }
 
-  Future<LocalBackupResult> _performBackup({required bool interactive}) async {
+  Future<LocalBackupResult> _performBackup() async {
     await initialize();
-    if (!isConfigured) {
+    final location = _folderLocation;
+    if (location == null || location.trim().isEmpty) {
       return const LocalBackupResult(
         LocalBackupStatus.notConfigured,
         message: 'No backup folder chosen.',
@@ -261,22 +248,18 @@ class LocalBackupService extends ChangeNotifier {
 
     File? tempFile;
     try {
-      // Create a temporary copy in the cache dir first, then move to the
-      // chosen folder so we never leave a partial file if interrupted.
+      // Create a temporary copy in the cache directory first, then hand its
+      // bytes to the chosen folder, so a partial file is never left behind.
       final backupFile = await _db.createBackupFile();
       tempFile = backupFile;
-
-      final directory = Directory(_folderPath!);
-      if (!await directory.exists()) {
-        await directory.create(recursive: true);
-      }
+      final bytes = await backupFile.readAsBytes();
 
       final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final target = File(p.join(directory.path, 'batchledger_backup_$stamp.db'));
-      await backupFile.copy(target.path);
+      final name = 'batchledger_backup_$stamp.db';
+      final saved = await BackupStorage.write(location, name, bytes);
 
       final now = DateTime.now();
-      final token = await _currentChangeToken();
+      final token = await _db.getChangeToken();
       _lastBackupAt = now;
       _changeTokenAtLastBackup = token;
       await _db.setSetting(_localLastBackupKey, now.toUtc().toIso8601String());
@@ -293,9 +276,8 @@ class LocalBackupService extends ChangeNotifier {
       return LocalBackupResult(
         LocalBackupStatus.backedUp,
         message: 'Local backup saved.',
-        fileName: p.basename(target.path),
-        bytes: await target.length(),
-        file: target,
+        fileName: saved.name,
+        bytes: saved.size,
       );
     } catch (error, stack) {
       debugPrint('Local backup failed: $error\n$stack');
@@ -317,15 +299,25 @@ class LocalBackupService extends ChangeNotifier {
     final backups = await listLocalBackups();
     if (backups.length <= _maxLocalBackups) return;
 
-    final toDelete = backups.skip(_maxLocalBackups);
-    for (final file in toDelete) {
+    for (final file in backups.skip(_maxLocalBackups)) {
       try {
-        await file.delete();
+        await BackupStorage.delete(file);
       } catch (error) {
         debugPrint('Could not delete old local backup: $error');
       }
     }
     notifyListeners();
+  }
+
+  static String? _fallbackFolderName(String? location) {
+    final value = _nullIfBlank(location);
+    if (value == null) return null;
+    if (value.startsWith('content://')) {
+      final decoded = Uri.decodeFull(value);
+      final segment = decoded.split('/').last;
+      return segment.split(':').last;
+    }
+    return p.basename(value);
   }
 
   static String? _nullIfBlank(String? value) {

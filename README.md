@@ -112,23 +112,23 @@ requires an Apple Developer signing identity and a provisioning profile.
   from Flutter (24), which satisfies all plugins.
 - **iOS** — `LSApplicationQueriesSchemes` contains `whatsapp` and `https`.
 
-## Local backup folder (Downloads)
+## Local backup folder
 
-BatchLedger can keep automatic daily copies of your ledger in your phone's
-**Downloads folder**. Configure your cloud sync app (OneDrive, Google Drive,
-Dropbox) to sync the Downloads folder, and your backups will be copied to the
-cloud for free — no Google Cloud account, no OAuth setup, no credit card
-required.
+BatchLedger can keep automatic daily copies of your ledger in a folder you pick
+yourself. Pick internal storage, an SD card, or a cloud folder such as Google
+Drive, OneDrive or Dropbox — the folder picker works with all of them, and no
+Google Cloud account, OAuth setup or credit card is required.
 
 ```text
-Downloads /
+Your chosen folder /
   batchledger_backup_2026-12-01_000000.db
   batchledger_backup_2026-11-30_000000.db
 ```
 
 ### What you get
 
-- **Use Downloads folder** — saves backups to your phone's Downloads folder.
+- **Choose folder** — pick any folder the system picker offers: phone storage,
+  an SD card, or a cloud folder (e.g. Google Drive → My Drive → BatchLedger).
 - **Back up now** — save a fresh copy of the database on demand.
 - **Last backup** — time of the most recent successful local backup.
 - **Automatic backup** — on/off switch. When on, BatchLedger copies the
@@ -136,25 +136,43 @@ Downloads /
   backup.
 - **Retention** — only the latest 5 local backup files are kept; older ones are
   deleted automatically.
-- **Restore** — Settings → Restore backup → pick any `.db` file from your
-  Downloads folder. The current database is kept as a safety copy.
+- **Restore** — Settings → Restore backup → pick any `.db` file. The current
+  database is kept as a safety copy.
 
 ### How to set up
 
 1. Open **Settings → Local backup folder**.
-2. Tap **Use Downloads folder**.
-3. Turn **Automatic backup** on.
-4. In your cloud sync app (OneDrive, Google Drive, Dropbox), configure it to
-   sync your phone's Downloads folder. Your `.db` backup files will then be
-   copied to the cloud automatically.
+2. Tap **Choose folder**.
+3. Pick the folder you want — for a cloud backup, open **Google Drive**,
+   **OneDrive** or **Dropbox** in the picker and choose (or create) a folder
+   such as `BatchLedger`, then tap **Use this folder**.
+4. Turn **Automatic backup** on.
+
+> Android 11+ blocks the picker from selecting a few roots (internal storage
+> root, the `Download` folder itself, `Android/data`). Create a subfolder such
+> as `Download/BatchLedger` and pick that one.
+
+### How it works
+
+Android's Storage Access Framework hands the app a folder token instead of a
+file path. BatchLedger writes, lists and deletes backup files through that token
+with the platform `ContentResolver` (see
+`android/app/src/main/kotlin/com/batchledger/batch_ledger/MainActivity.kt` and
+`lib/services/backup_storage.dart`). This is why a cloud folder can be used
+directly: the provider uploads each `.db` file as soon as it is written.
 
 ### Privacy and limits
 
-- Backups contain student names and WhatsApp numbers. They are stored in your
-  Downloads folder and synced by your cloud app. Keep your cloud account
+- Backups contain student names and WhatsApp numbers. They are stored in the
+  folder you picked and uploaded by that provider. Keep your cloud account
   secure.
 - "Once a day at midnight" is checked when you open the app; if you don't open
   the app for several days, backups run at the next open.
+- On iOS the app cannot write into another app's folder, so automatic backups
+  go to `Files app → On My iPhone/iPad → BatchLedger → Backups` (inside the
+  app's own Documents folder). Copy them to iCloud Drive from there, or delete
+  old ones. The live database is stored outside that folder, so it cannot be
+  deleted from the Files app by mistake.
 - Manual "Export backup" / "Restore backup" still works as a fallback.
 
 ## Notes and limits
@@ -173,14 +191,13 @@ Downloads /
 
 ## Tests
 
-`flutter test` runs tests across four files:
+`flutter test` runs tests across three files:
 
 | File | Covers |
 | --- | --- |
 | `test/fee_calculator_test.dart` | month statuses, partial and advance payments, joining-month rules, expected-month windows, year summaries, money rounding |
 | `test/whatsapp_service_test.dart` | phone normalisation, receipt/reminder text, `wa.me` URI building |
 | `test/db_helper_test.dart` | the real SQLite schema via `sqflite_common_ffi`: CRUD, cascade deletes, foreign-key enforcement, settings |
-| `test/app_smoke_test.dart` | drives the real widget tree at phone size and records a payment end to end |
 
 ## Build notes
 

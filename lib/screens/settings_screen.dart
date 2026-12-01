@@ -1,12 +1,10 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../providers/ledger_provider.dart';
+import '../services/backup_storage.dart';
 import '../services/local_backup_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
@@ -22,7 +20,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _currency = TextEditingController();
   final _local = LocalBackupService.instance;
-  List<FileSystemEntity> _localFiles = const [];
+  List<BackupFile> _localFiles = const [];
   bool _initialized = false;
   bool _busy = false;
 
@@ -124,9 +122,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             service: _local,
             files: _localFiles,
             busy: _busy,
-            onConfigureFolder: _configureDownloadsFolder,
+            onChooseFolder: _chooseLocalFolder,
             onBackupNow: _backupLocalNow,
-            onDeleteFile: _deleteLocalBackup,
             onClearFolder: _clearLocalFolder,
             onToggleAuto: _toggleLocalAutoBackup,
             onRefresh: _refreshLocalFiles,
@@ -178,9 +175,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Everything lives in one SQLite file on this phone. Set a '
-                    'local backup folder (e.g. inside OneDrive or Google Drive '
-                    'sync) for automatic daily copies there, or export a '
+                    'Everything lives in one SQLite file on this phone. Choose a '
+                    'backup folder (local storage or a cloud folder like Google '
+                    'Drive or OneDrive) for automatic daily copies, or export a '
                     'manual backup at the end of every month. Restoring keeps '
                     'the previous database as a safety copy.',
                     style: theme.textTheme.bodySmall,
@@ -272,14 +269,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       type: FileType.any,
     );
     if (picked == null) return;
-
-    final path = picked.path;
-    if (path == null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('That file cannot be read on this device')),
-      );
-      return;
-    }
     if (!mounted) return;
 
     final confirmed = await confirmAction(
@@ -296,7 +285,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _busy = true);
     final provider = context.read<LedgerProvider>();
     try {
-      await provider.restoreBackup(path);
+      final path = picked.path;
+      if (path != null) {
+        await provider.restoreBackup(path);
+      } else {
+        // Android's system picker hands back a content:// URI, which dart:io
+        // cannot open, so the bytes are passed straight to the database.
+        await provider.restoreBackupBytes(await picked.readAsBytes());
+      }
       messenger.showSnackBar(
         const SnackBar(content: Text('Backup restored successfully')),
       );
@@ -311,17 +307,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ------------------------------------------------ local backup actions
 
-  Future<void> _configureDownloadsFolder() async {
+  Future<void> _chooseLocalFolder() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await _local.configureDownloadsFolder();
+      final changed = await _local.chooseFolder();
       await _refreshLocalFiles();
+      if (!changed) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            'Backup folder: Downloads',
-          ),
+          content: Text('Backup folder: ${_local.folderName ?? ''}'),
         ),
       );
     } catch (error) {
@@ -360,28 +355,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _deleteLocalBackup(FileSystemEntity file) async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'Delete this backup?',
-      message:
-          'The file "${p.basename(file.path)}" will be permanently deleted.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await _local.deleteLocalBackup(file);
-      await _refreshLocalFiles();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete backup: $error')),
-        );
-      }
     }
   }
 
@@ -446,20 +419,18 @@ class _LocalBackupSection extends StatelessWidget {
     required this.service,
     required this.files,
     required this.busy,
-    required this.onConfigureFolder,
+    required this.onChooseFolder,
     required this.onBackupNow,
-    required this.onDeleteFile,
     required this.onClearFolder,
     required this.onToggleAuto,
     required this.onRefresh,
   });
 
   final LocalBackupService service;
-  final List<FileSystemEntity> files;
+  final List<BackupFile> files;
   final bool busy;
-  final VoidCallback onConfigureFolder;
+  final VoidCallback onChooseFolder;
   final VoidCallback onBackupNow;
-  final ValueChanged<FileSystemEntity> onDeleteFile;
   final VoidCallback onClearFolder;
   final ValueChanged<bool> onToggleAuto;
   final VoidCallback onRefresh;
@@ -482,6 +453,8 @@ class _LocalBackupSection extends StatelessWidget {
   }
 
   Widget _buildContent(ThemeData theme) {
+    final isAppFolder = service.usesAppFolder;
+
     if (!service.isSupportedPlatform) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,17 +486,24 @@ class _LocalBackupSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Backups are saved to your phone\'s Downloads folder. Configure '
-            'your cloud sync app (OneDrive, Google Drive, Dropbox) to sync '
-            'the Downloads folder, and your backups will be copied to the '
-            'cloud automatically.',
+            isAppFolder
+                ? 'On iPhone and iPad, backups are saved in BatchLedger\'s own '
+                      'folder. Open the Files app → On My iPhone → BatchLedger '
+                      '→ Backups to copy them to iCloud Drive or delete old '
+                      'ones. BatchLedger writes a copy of your database there '
+                      'once a day at midnight.'
+                : 'Pick any folder your phone allows — internal storage, an SD '
+                      'card, or a cloud folder such as Google Drive, OneDrive '
+                      'or Dropbox. BatchLedger writes a copy of your database '
+                      'there once a day at midnight, so the cloud app uploads '
+                      'it for you.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: onConfigureFolder,
-            icon: const Icon(Icons.download),
-            label: const Text('Use Downloads folder'),
+            onPressed: onChooseFolder,
+            icon: const Icon(Icons.folder_open),
+            label: Text(isAppFolder ? 'Use app folder' : 'Choose folder'),
           ),
         ],
       );
@@ -548,7 +528,7 @@ class _LocalBackupSection extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    service.folderPath ?? '',
+                    service.folderName ?? '',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -636,24 +616,29 @@ class _LocalBackupSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          Text(
+            isAppFolder
+                ? 'Open the Files app → On My iPhone → BatchLedger → Backups '
+                      'to delete old backups.'
+                : 'Delete old backups from the chosen folder (for example in '
+                      'Google Drive).',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
           ...files.map((file) {
-            final stat = file.statSync();
             return ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.backup_outlined),
               title: Text(
-                p.basename(file.path),
+                file.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                dateTimeLabel(stat.modified),
+                dateTimeLabel(file.modified),
                 style: theme.textTheme.bodySmall,
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: busy ? null : () => onDeleteFile(file),
-                tooltip: 'Delete',
               ),
             );
           }),

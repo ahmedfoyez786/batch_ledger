@@ -358,6 +358,12 @@ class LedgerProvider extends ChangeNotifier {
     await refresh();
   }
 
+  /// Restores a backup that reached the app as raw bytes (Android content URIs).
+  Future<void> restoreBackupBytes(Uint8List bytes) async {
+    await _db.restoreBackupBytes(bytes);
+    await refresh();
+  }
+
   String? _clean(String? value) {
     if (value == null) return null;
     final trimmed = value.trim();

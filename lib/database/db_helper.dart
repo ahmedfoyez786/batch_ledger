@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -39,14 +40,74 @@ class DbHelper {
   }
 
   Future<Database> _open() async {
-    final directory = await getDatabasesPath();
-    final path = p.join(directory, dbName);
+    final path = await _databasePath();
     return openDatabase(
       path,
       version: _schemaVersion,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
     );
+  }
+
+  /// Where the live database lives.
+  ///
+  /// Android keeps sqflite's default location. iOS keeps the file in
+  /// Application Support instead of Documents, because Documents is exposed to
+  /// the Files app so the tutor can manage backup files there — the live
+  /// database must never be deletable from the Files app.
+  Future<String> _databasePath() async {
+    final legacy = p.join(await getDatabasesPath(), dbName);
+    if (!Platform.isIOS) return legacy;
+
+    try {
+      final support = await getApplicationSupportDirectory();
+      await support.create(recursive: true);
+      final target = p.join(support.path, dbName);
+      if (await File(target).exists()) return target;
+      if (!await File(legacy).exists()) return target;
+
+      final moved = await _moveIosDatabase(legacy, target);
+      return moved ? target : legacy;
+    } catch (error) {
+      debugPrint('Could not prepare the iOS database folder: $error');
+      return legacy;
+    }
+  }
+
+  /// Moves a database created by an earlier iOS build out of Documents.
+  ///
+  /// The copy is staged next to the target and renamed into place, so an
+  /// interrupted move can never leave a half-written database behind. On
+  /// failure the caller keeps using the old path, so no data is lost.
+  Future<bool> _moveIosDatabase(String legacyPath, String target) async {
+    final staged = File('$target.migrating');
+    try {
+      await File(legacyPath).copy(staged.path);
+      for (final suffix in const ['-wal', '-shm']) {
+        final sidecar = File('$legacyPath$suffix');
+        if (await sidecar.exists()) {
+          await sidecar.copy('${staged.path}$suffix');
+        }
+      }
+      await staged.rename(target);
+      for (final suffix in const ['-wal', '-shm']) {
+        final sidecar = File('${staged.path}$suffix');
+        if (await sidecar.exists()) {
+          await sidecar.rename('$target$suffix');
+        }
+      }
+      for (final suffix in const ['', '-wal', '-shm']) {
+        final file = File('$legacyPath$suffix');
+        if (await file.exists()) await file.delete();
+      }
+      return true;
+    } catch (error) {
+      debugPrint('Could not move the iOS database: $error');
+      try {
+        if (await staged.exists()) await staged.delete();
+      } catch (_) {}
+      return false;
+    }
   }
 
   Future<void> _createSchema(Database db, int version) async {
@@ -294,6 +355,29 @@ class DbHelper {
     } finally {
       // Re-open so the app is never left without a database handle.
       await database;
+    }
+  }
+
+  /// Restores a backup that reached the app as raw bytes.
+  ///
+  /// Android's system file picker returns a `content://` URI, which `dart:io`
+  /// cannot open, so the bytes are staged in a temporary file and restored
+  /// exactly like [restoreBackup].
+  Future<void> restoreBackupBytes(Uint8List bytes) async {
+    final directory = await getTemporaryDirectory();
+    final staged = File(
+      p.join(
+        directory.path,
+        'batchledger_restore_${DateTime.now().microsecondsSinceEpoch}.db',
+      ),
+    );
+    await staged.writeAsBytes(bytes, flush: true);
+    try {
+      await restoreBackup(staged.path);
+    } finally {
+      try {
+        if (await staged.exists()) await staged.delete();
+      } catch (_) {}
     }
   }
 
