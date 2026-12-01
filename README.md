@@ -112,23 +112,23 @@ requires an Apple Developer signing identity and a provisioning profile.
   from Flutter (24), which satisfies all plugins.
 - **iOS** — `LSApplicationQueriesSchemes` contains `whatsapp` and `https`.
 
-## Local backup folder
+## Local backup folder (Downloads)
 
-BatchLedger can keep automatic daily copies of your ledger in a folder you
-choose on your phone. Point it at your OneDrive, Google Drive, Dropbox, or any
-other cloud-sync folder, and your cloud app will sync the backups to the cloud
-for free — no Google Cloud account, no OAuth setup, no credit card required.
+BatchLedger can keep automatic daily copies of your ledger in your phone's
+**Downloads folder**. Configure your cloud sync app (OneDrive, Google Drive,
+Dropbox) to sync the Downloads folder, and your backups will be copied to the
+cloud for free — no Google Cloud account, no OAuth setup, no credit card
+required.
 
 ```text
-Your chosen folder /
+Downloads /
   batchledger_backup_2026-12-01_000000.db
   batchledger_backup_2026-11-30_000000.db
 ```
 
 ### What you get
 
-- **Choose backup folder** — pick any folder on your phone (for example inside
-  your OneDrive or Google Drive sync folder).
+- **Use Downloads folder** — saves backups to your phone's Downloads folder.
 - **Back up now** — save a fresh copy of the database on demand.
 - **Last backup** — time of the most recent successful local backup.
 - **Automatic backup** — on/off switch. When on, BatchLedger copies the
@@ -137,21 +137,22 @@ Your chosen folder /
 - **Retention** — only the latest 5 local backup files are kept; older ones are
   deleted automatically.
 - **Restore** — Settings → Restore backup → pick any `.db` file from your
-  folder. The current database is kept as a safety copy.
+  Downloads folder. The current database is kept as a safety copy.
 
 ### How to set up
 
 1. Open **Settings → Local backup folder**.
-2. Tap **Choose folder** and pick a folder on your phone (e.g. inside your
-   OneDrive or Google Drive sync folder).
+2. Tap **Use Downloads folder**.
 3. Turn **Automatic backup** on.
-4. Your cloud sync app will pick up the `.db` files and back them up to the
-   cloud automatically.
+4. In your cloud sync app (OneDrive, Google Drive, Dropbox), configure it to
+   sync your phone's Downloads folder. Your `.db` backup files will then be
+   copied to the cloud automatically.
 
 ### Privacy and limits
 
 - Backups contain student names and WhatsApp numbers. They are stored in your
-  chosen folder and synced by your cloud app. Keep your cloud account secure.
+  Downloads folder and synced by your cloud app. Keep your cloud account
+  secure.
 - "Once a day at midnight" is checked when you open the app; if you don't open
   the app for several days, backups run at the next open.
 - Manual "Export backup" / "Restore backup" still works as a fallback.

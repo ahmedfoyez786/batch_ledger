@@ -124,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             service: _local,
             files: _localFiles,
             busy: _busy,
-            onChooseFolder: _chooseLocalFolder,
+            onConfigureFolder: _configureDownloadsFolder,
             onBackupNow: _backupLocalNow,
             onDeleteFile: _deleteLocalBackup,
             onClearFolder: _clearLocalFolder,
@@ -311,16 +311,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ------------------------------------------------ local backup actions
 
-  Future<void> _chooseLocalFolder() async {
+  Future<void> _configureDownloadsFolder() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await _local.chooseFolder();
+      await _local.configureDownloadsFolder();
       await _refreshLocalFiles();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Backup folder: ${p.basename(_local.folderPath ?? '')}',
+            'Backup folder: Downloads',
           ),
         ),
       );
@@ -446,7 +446,7 @@ class _LocalBackupSection extends StatelessWidget {
     required this.service,
     required this.files,
     required this.busy,
-    required this.onChooseFolder,
+    required this.onConfigureFolder,
     required this.onBackupNow,
     required this.onDeleteFile,
     required this.onClearFolder,
@@ -457,7 +457,7 @@ class _LocalBackupSection extends StatelessWidget {
   final LocalBackupService service;
   final List<FileSystemEntity> files;
   final bool busy;
-  final VoidCallback onChooseFolder;
+  final VoidCallback onConfigureFolder;
   final VoidCallback onBackupNow;
   final ValueChanged<FileSystemEntity> onDeleteFile;
   final VoidCallback onClearFolder;
@@ -513,17 +513,17 @@ class _LocalBackupSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Choose a folder on your phone (for example inside your OneDrive '
-            'or Google Drive sync folder). BatchLedger will copy your '
-            'database there once a day at midnight, and your cloud app will '
-            'sync it to the cloud.',
+            'Backups are saved to your phone\'s Downloads folder. Configure '
+            'your cloud sync app (OneDrive, Google Drive, Dropbox) to sync '
+            'the Downloads folder, and your backups will be copied to the '
+            'cloud automatically.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: onChooseFolder,
-            icon: const Icon(Icons.folder_open),
-            label: const Text('Choose folder'),
+            onPressed: onConfigureFolder,
+            icon: const Icon(Icons.download),
+            label: const Text('Use Downloads folder'),
           ),
         ],
       );

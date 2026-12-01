@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/db_helper.dart';
@@ -48,12 +48,14 @@ class LocalBackupException implements Exception {
   String toString() => message;
 }
 
-/// Manages automatic and manual backups to a user-chosen local folder.
+/// Manages automatic and manual backups to the Downloads folder.
 ///
-/// The user picks a folder (for example, inside their OneDrive or Google
-/// Drive sync folder) once. BatchLedger then writes timestamped `.db` copies
-/// there once a day at midnight, but only if the ledger data changed since
+/// BatchLedger writes timestamped `.db` copies to the device's Downloads
+/// folder once a day at midnight, but only if the ledger data changed since
 /// the last backup. Only the latest [_maxLocalBackups] files are kept.
+///
+/// Configure your cloud sync app (OneDrive, Google Drive, Dropbox) to sync
+/// the Downloads folder so your backups are copied to the cloud for free.
 class LocalBackupService extends ChangeNotifier {
   LocalBackupService._();
 
@@ -67,7 +69,7 @@ class LocalBackupService extends ChangeNotifier {
   String? _changeTokenAtLastBackup;
   bool _loaded = false;
 
-  /// The folder the user chose for backups, or null if none chosen.
+  /// The backup folder path, or null if none chosen.
   String? get folderPath => _folderPath;
 
   /// Whether a backup folder has been chosen.
@@ -95,11 +97,12 @@ class LocalBackupService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lets the user pick a folder via the system file picker.
+  /// Sets the backup folder to the device's Downloads folder.
   ///
-  /// On Android this shows the system folder picker so the user can select
-  /// e.g. their OneDrive or Google Drive sync folder.
-  Future<void> chooseFolder() async {
+  /// This is a real filesystem path that works with file operations. Your
+  /// cloud sync app (OneDrive, Google Drive, Dropbox) can be configured to
+  /// sync this folder so backups are copied to the cloud automatically.
+  Future<void> configureDownloadsFolder() async {
     await initialize();
     if (!isSupportedPlatform) {
       throw const LocalBackupException(
@@ -107,38 +110,26 @@ class LocalBackupService extends ChangeNotifier {
       );
     }
 
-    final uri = await FilePicker.pickDirectory(
-      dialogTitle: 'Choose backup folder',
-    );
-    if (uri == null) return; // User cancelled
-
-    final picked = uri.path;
-    if (picked.isEmpty) {
+    final directory = await getDownloadsDirectory();
+    if (directory == null) {
       throw const LocalBackupException(
-        'Could not read the folder path. Try a different folder.',
-      );
-    }
-
-    final directory = Directory(picked);
-    if (!await directory.exists()) {
-      throw const LocalBackupException(
-        'The selected folder does not exist or cannot be accessed.',
+        'Could not access the Downloads folder on this device.',
       );
     }
 
     // Verify we can write to it.
-    final testFile = File(p.join(picked, '.batchledger_write_test'));
+    final testFile = File(p.join(directory.path, '.batchledger_write_test'));
     try {
       await testFile.writeAsString('test');
       await testFile.delete();
     } catch (_) {
       throw const LocalBackupException(
-        'BatchLedger cannot write to that folder. Choose a different one.',
+        'BatchLedger cannot write to the Downloads folder.',
       );
     }
 
-    _folderPath = picked;
-    await _db.setSetting(_localFolderKey, picked);
+    _folderPath = directory.path;
+    await _db.setSetting(_localFolderKey, directory.path);
     notifyListeners();
   }
 
