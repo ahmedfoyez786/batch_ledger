@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../database/db_helper.dart';
 import '../providers/ledger_provider.dart';
 import '../services/backup_storage.dart';
 import '../services/google_drive_backup_service.dart';
@@ -40,7 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await _refreshLocalFiles();
       await _refreshDriveFiles();
     } catch (error) {
-      debugPrint('Could not load backup settings: $error');
+      debugPrint('Could not load backup settings (${error.runtimeType})');
     }
   }
 
@@ -56,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final files = await _drive.listBackups();
       if (mounted) setState(() => _driveFiles = files);
     } catch (error) {
-      debugPrint('Could not list Google Drive backups: $error');
+      debugPrint('Could not list Google Drive backups (${error.runtimeType})');
     }
   }
 
@@ -161,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.backup_outlined),
                   title: const Text('Export backup'),
                   subtitle: const Text(
-                    'Share the database file to Drive, iCloud or WhatsApp',
+                    'Share an unencrypted database backup. Keep it private.',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _exportBackup,
@@ -202,9 +205,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Text(
                     'Everything lives in one SQLite file on this phone. Connect '
                     'Google Drive or choose a local backup folder for automatic '
-                    'daily copies, or export a '
-                    'manual backup at the end of every month. Restoring keeps '
-                    'the previous database as a safety copy.',
+                    'daily copies, or export a manual backup at the end of '
+                    'every month. Backup files are not encrypted, so anyone '
+                    'who obtains one can read student and payment data. Keep '
+                    'backups private and protect your Google account. '
+                    'Restoring keeps the previous database as a safety copy.',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 10),
@@ -232,11 +237,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('Version 1.0.0', style: theme.textTheme.bodySmall),
+                  Text('Version 1.0.1', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Text(
                     'Offline-first tuition fee ledger for private tutors. '
-                    'No account, no subscription, no internet required.',
+                    'Core ledger works offline; Google Drive backup needs '
+                    'internet. No BatchLedger account or subscription.',
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -274,7 +280,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ShareParams(
           files: [XFile(path, mimeType: 'application/octet-stream')],
           subject: 'BatchLedger backup',
-          text: 'BatchLedger database backup. Keep this file somewhere safe.',
+          text:
+              'BatchLedger database backup. This file is not encrypted; '
+              'keep it private.',
         ),
       );
     } catch (error) {
@@ -295,6 +303,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (picked == null) return;
     if (!mounted) return;
+    final pickedSize = picked.lengthSync() ?? await picked.length();
+    if (!mounted) return;
+    if (pickedSize != null &&
+        (pickedSize <= 0 || pickedSize > DbHelper.maxBackupBytes)) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('That file is too large to be a BatchLedger backup.'),
+        ),
+      );
+      return;
+    }
 
     final confirmed = await confirmAction(
       context,
@@ -315,8 +334,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await provider.restoreBackup(path);
       } else {
         // Android's system picker hands back a content:// URI, which dart:io
-        // cannot open, so the bytes are passed straight to the database.
-        await provider.restoreBackupBytes(await picked.readAsBytes());
+        // cannot open. Stream it with a hard size limit instead of loading an
+        // unbounded file into memory.
+        final bytes = BytesBuilder(copy: false);
+        var total = 0;
+        await for (final chunk in picked.readAsByteStream()) {
+          total += chunk.length;
+          if (total > DbHelper.maxBackupBytes) {
+            throw const FormatException(
+              'That file is too large to be a BatchLedger backup.',
+            );
+          }
+          bytes.add(chunk);
+        }
+        await provider.restoreBackupBytes(bytes.takeBytes());
       }
       messenger.showSnackBar(
         const SnackBar(content: Text('Backup restored successfully')),

@@ -81,19 +81,19 @@ void callbackDispatcher() {
     try {
       await DriveBackupScheduler.scheduleNextMidnight();
     } catch (error) {
-      debugPrint('Could not schedule next Drive backup: $error');
+      debugPrint('Could not schedule next Drive backup (${error.runtimeType})');
     }
 
     try {
       final service = GoogleDriveBackupService.instance;
       await service.initialize();
       final result = await service.backupIfDue();
-      debugPrint('Midnight Drive backup: ${result.status} ${result.message}');
+      debugPrint('Midnight Drive backup finished: ${result.status}');
       // A failed backup asks WorkManager to retry with backoff. Skipped
       // (no change / not due) and not-connected are finished for tonight.
       return result.status != GoogleDriveBackupStatus.failed;
     } catch (error) {
-      debugPrint('Midnight Drive backup failed: $error');
+      debugPrint('Midnight Drive backup failed (${error.runtimeType})');
       return false;
     }
   });

@@ -71,7 +71,7 @@ Three related tables with `ON DELETE CASCADE`, plus a settings table:
 - `students(id, batch_id, name, whatsapp_number, monthly_fee, joining_year,
   joining_month, is_active)`
 - `payments(id, student_id, year, month, amount_paid, payment_date, note)`
-- `app_settings(key, value)` — stores the currency symbol
+- `app_settings(key, value)` — currency, backup state, and a data revision counter used to detect edits/deletes for automatic backup
 
 `PRAGMA foreign_keys = ON` is set on every connection, and indexes cover
 `students(batch_id)` and `payments(student_id, year)`.
@@ -138,8 +138,12 @@ picker.
 - **Restore** — on a fresh installation, connecting Google Drive restores
   the latest backup automatically; no manual selection is needed. Existing
   local data is never overwritten automatically. Settings also lists stored
-  Drive backups with a Restore button for manual restore. Restoring
-  validates the database and keeps the previous database as a safety copy.
+  Drive backups with a Restore button for manual restore. Restoring checks
+  file size, SQLite integrity, foreign keys, schema, and version, and keeps
+  the previous database as a safety copy.
+- **Backup contents** — exported/Drive/local backup copies remove Google
+  account and device-specific folder settings. The ledger backup itself is
+  an unencrypted SQLite `.db` file, so keep it private.
 - **Cost** — the Drive API Standard Tier is free and needs no billing account
   or credit card. Backups count against each user's own Google storage.
 
@@ -222,9 +226,12 @@ directly: the provider uploads each `.db` file as soon as it is written.
 
 ### Privacy and limits
 
-- Backups contain student names and WhatsApp numbers. They are stored in the
-  folder you picked and uploaded by that provider. Keep your cloud account
-  secure.
+- Backups contain student names, WhatsApp numbers, and payment history and
+  are not encrypted. They are stored in the folder you picked and uploaded
+  by that provider. Keep your cloud account secure and do not share backup
+  files publicly.
+- Android Auto Backup and device-to-device app-data transfer are disabled;
+  use BatchLedger's explicit Drive/local/export backup instead.
 - "Once a day at midnight" is checked when you open the app; if you don't open
   the app for several days, backups run at the next open.
 - On iOS the app cannot write into another app's folder, so automatic backups
@@ -245,24 +252,23 @@ directly: the provider uploads each `.db` file as soon as it is written.
   text would need an embedded Bengali font.
 - **Deleting is permanent** (with a confirmation dialog). Marking a student
   inactive keeps their history while hiding them from due reports.
-- The launcher icon is still the Flutter default; replace it with
-  `flutter_launcher_icons` before publishing to a store.
 
 ## Tests
 
-`flutter test` runs tests across three files:
+`flutter test` runs tests across four files:
 
 | File | Covers |
 | --- | --- |
 | `test/fee_calculator_test.dart` | month statuses, partial and advance payments, joining-month rules, expected-month windows, year summaries, money rounding |
 | `test/whatsapp_service_test.dart` | phone normalisation, receipt/reminder text, `wa.me` URI building |
-| `test/db_helper_test.dart` | the real SQLite schema via `sqflite_common_ffi`: CRUD, cascade deletes, foreign-key enforcement, settings |
+| `test/db_helper_test.dart` | the real SQLite schema via `sqflite_common_ffi`: CRUD, cascade deletes, foreign-key enforcement, settings, change-token revisions, restore validation |
+| `test/google_drive_backup_service_test.dart` | Drive backup due dates, midnight scheduling, fresh-install auto-restore decision, retention, backup filename validation |
 
 ## Build notes
 
 A release APK was built and inspected locally:
 
-- `com.batchledger.batch_ledger`, version 1.0.0 (1), label **BatchLedger**, target SDK 36
+- `com.batchledger.batch_ledger`, label **BatchLedger**, target SDK 36
 - Universal APK ≈ 52 MB because it carries `arm64-v8a`, `armeabi-v7a` and
   `x86_64`. Use `flutter build apk --release --split-per-abi` for roughly
   18 MB per device, or ship an App Bundle for Play Store delivery.

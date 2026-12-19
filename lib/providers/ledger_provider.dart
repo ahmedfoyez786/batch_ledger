@@ -73,9 +73,9 @@ class LedgerProvider extends ChangeNotifier {
           ? 'BDT'
           : currency.trim();
       _error = null;
-    } catch (error, stack) {
+    } catch (error) {
       _error = error.toString();
-      debugPrint('LedgerProvider.refresh failed: $error\n$stack');
+      debugPrint('LedgerProvider.refresh failed (${error.runtimeType})');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -341,7 +341,7 @@ class LedgerProvider extends ChangeNotifier {
 
   Future<void> setCurrency(String symbol) async {
     final cleaned = symbol.trim().isEmpty ? 'BDT' : symbol.trim();
-    await _db.setSetting('currency', cleaned);
+    await _db.setSetting('currency', cleaned, trackChange: true);
     _currency = cleaned;
     notifyListeners();
   }

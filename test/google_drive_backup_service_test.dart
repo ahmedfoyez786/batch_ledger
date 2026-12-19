@@ -93,4 +93,20 @@ void main() {
       'batchledger_backup_20261219_223805.db',
     );
   });
+
+  test('only exact BatchLedger backup names are eligible', () {
+    expect(
+      isGoogleDriveBackupFileName('batchledger_backup_20261219_223805.db'),
+      isTrue,
+    );
+    expect(isGoogleDriveBackupFileName('batchledger_backup_evil.db'), isFalse);
+    expect(
+      isGoogleDriveBackupFileName('xbatchledger_backup_20261219_223805.db'),
+      isFalse,
+    );
+    expect(
+      isGoogleDriveBackupFileName('batchledger_backup_20261219_223805.db.exe'),
+      isFalse,
+    );
+  });
 }
