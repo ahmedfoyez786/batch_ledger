@@ -6,6 +6,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <group android:scaleX="0.7" android:scaleY="0.7" android:pivotX="54" android:pivotY="54">
     <!-- White B silhouette with transparent counters -->
     <path
         android:fillColor="#FFFFFF"
@@ -23,4 +24,5 @@
     <path android:fillColor="#E69F1F" android:pathData="M33.7,79.2 L72,79.2 Q70.6,81.0 72,82.9 L33.7,82.9 Z"/>
     <path android:fillColor="#E69F1F" android:pathData="M33.7,83.9 L70,83.9 Q68.6,85.7 70,87.6 L33.7,87.6 Z"/>
     <path android:fillColor="#E69F1F" android:pathData="M33.7,88.6 L73,88.6 Q71.6,90.5 73,92.3 L33.7,92.3 Z"/>
+    </group>
 </vector>
