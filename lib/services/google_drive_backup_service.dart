@@ -28,15 +28,13 @@ import '../database/db_helper.dart';
 // GOOGLE_SERVER_CLIENT_ID can still override it for another project.
 const String _serverClientId = String.fromEnvironment(
   'GOOGLE_SERVER_CLIENT_ID',
-  defaultValue:
-      '1023205159824-ml9v124ajo4d1heflj5uf38ejpef5eqp.apps.googleusercontent.com',
+  defaultValue: '1023205159824-ml9v124ajo4d1heflj5uf38ejpef5eqp.apps.googleusercontent.com',
 );
 const String _iosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
 const String _accountEmailKey = 'google_drive_account_email';
 const String _accountIdKey = 'google_drive_account_id';
 const String _folderIdKey = 'google_drive_folder_id';
-const String _autoBackupKey = 'google_drive_auto_backup';
 const String _lastBackupKey = 'google_drive_last_backup_at';
 const String _changeTokenKey = 'google_drive_change_token';
 
@@ -44,7 +42,10 @@ const String _changeTokenKey = 'google_drive_change_token';
 const String googleDriveBackupFolderName = 'BatchLedger Backups';
 
 /// Maximum number of Drive backup files to keep.
-const int maxGoogleDriveBackups = 5;
+///
+/// Only the latest backup is kept: each successful backup replaces the
+/// previous one, so exactly one backup file exists in Drive.
+const int maxGoogleDriveBackups = 1;
 
 /// Whether a daily backup is due on [now] given the [lastBackupAt] time.
 ///
@@ -132,7 +133,6 @@ class GoogleDriveBackupService extends ChangeNotifier {
   String? _accountEmail;
   String? _accountId;
   String? _folderId;
-  bool _autoBackupEnabled = false;
   DateTime? _lastBackupAt;
   String? _changeTokenAtLastBackup;
   bool _loaded = false;
@@ -147,7 +147,13 @@ class GoogleDriveBackupService extends ChangeNotifier {
       _accountEmail != null && _accountEmail!.trim().isNotEmpty;
 
   String? get accountEmail => _accountEmail;
-  bool get autoBackupEnabled => _autoBackupEnabled;
+
+  /// Automatic daily backup is always on while Drive is connected.
+  ///
+  /// There is deliberately no off switch in Settings, so it cannot be
+  /// turned off by an accidental tap. Disconnecting Drive is the only
+  /// way to stop automatic backups.
+  bool get autoBackupEnabled => isConnected;
   DateTime? get lastBackupAt => _lastBackupAt;
 
   /// Loads saved settings and, if previously connected, quietly restores the
@@ -163,7 +169,6 @@ class GoogleDriveBackupService extends ChangeNotifier {
     _accountEmail = _nullIfBlank(await _db.getSetting(_accountEmailKey));
     _accountId = _nullIfBlank(await _db.getSetting(_accountIdKey));
     _folderId = _nullIfBlank(await _db.getSetting(_folderIdKey));
-    _autoBackupEnabled = (await _db.getSetting(_autoBackupKey)) == '1';
     final last = await _db.getSetting(_lastBackupKey);
     _lastBackupAt = DateTime.tryParse(last ?? '')?.toLocal();
     _changeTokenAtLastBackup = _nullIfBlank(
@@ -184,7 +189,8 @@ class GoogleDriveBackupService extends ChangeNotifier {
   }
 
   /// Connects Google Drive, asking the tutor to choose an account and grant
-  /// the `drive.file` scope. Automatic daily backup is turned on.
+  /// the `drive.file` scope. Automatic daily backup is always on while
+  /// connected.
   Future<void> connect() async {
     await initialize();
     _requireSupportedPlatform();
@@ -200,10 +206,8 @@ class GoogleDriveBackupService extends ChangeNotifier {
     _account = account;
     _accountEmail = account.email;
     _accountId = account.id;
-    _autoBackupEnabled = true;
     await _db.setSetting(_accountEmailKey, account.email);
     await _db.setSetting(_accountIdKey, account.id);
-    await _db.setSetting(_autoBackupKey, '1');
     notifyListeners();
 
     // Create/find the visible backup folder now, while the tutor is present,
@@ -228,22 +232,13 @@ class GoogleDriveBackupService extends ChangeNotifier {
     _accountEmail = null;
     _accountId = null;
     _folderId = null;
-    _autoBackupEnabled = false;
     _lastBackupAt = null;
     _changeTokenAtLastBackup = null;
     await _db.setSetting(_accountEmailKey, '');
     await _db.setSetting(_accountIdKey, '');
     await _db.setSetting(_folderIdKey, '');
-    await _db.setSetting(_autoBackupKey, '0');
     await _db.setSetting(_lastBackupKey, '');
     await _db.setSetting(_changeTokenKey, '');
-    notifyListeners();
-  }
-
-  Future<void> setAutoBackupEnabled(bool enabled) async {
-    await initialize();
-    _autoBackupEnabled = enabled;
-    await _db.setSetting(_autoBackupKey, enabled ? '1' : '0');
     notifyListeners();
   }
 
@@ -275,12 +270,6 @@ class GoogleDriveBackupService extends ChangeNotifier {
       return const GoogleDriveBackupResult(
         GoogleDriveBackupStatus.notConnected,
         message: 'Google Drive is not connected.',
-      );
-    }
-    if (!_autoBackupEnabled) {
-      return const GoogleDriveBackupResult(
-        GoogleDriveBackupStatus.skipped,
-        message: 'Automatic Google Drive backup is off.',
       );
     }
     if (!isGoogleDriveBackupDue(_lastBackupAt, DateTime.now())) {

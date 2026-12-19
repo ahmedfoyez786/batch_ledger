@@ -31,6 +31,10 @@ void main() {
     });
   });
 
+  test('only the latest Drive backup is kept', () {
+    expect(maxGoogleDriveBackups, 1);
+  });
+
   test('backup file name embeds a sortable timestamp', () {
     expect(
       googleDriveBackupFileName(DateTime(2026, 12, 19, 22, 38, 5)),

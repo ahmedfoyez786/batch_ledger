@@ -126,9 +126,11 @@ picker.
 - **Scope** — the app requests only `drive.file`, so it can access the
   `BatchLedger Backups` folder and backup files it creates, not the tutor's
   other Drive files.
-- **Automatic backup** — checked on app open; once a day, only if data changed
-  since the last Drive backup.
-- **Retention** — the latest 5 Drive backups are kept; older ones are deleted.
+- **Automatic backup** — always on while Drive is connected (no off switch,
+  so it cannot be disabled by an accidental tap); checked on app open, once a
+  day, only if data changed since the last Drive backup.
+- **Retention** — only the latest Drive backup is kept; each successful backup
+  replaces the previous one.
 - **Restore** — Settings lists stored Drive backups with a Restore button.
   Restoring validates the database and keeps the previous database as a
   safety copy.

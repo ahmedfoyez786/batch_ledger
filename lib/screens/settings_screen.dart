@@ -140,7 +140,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onConnect: _connectDrive,
             onBackupNow: _backupDriveNow,
             onDisconnect: _disconnectDrive,
-            onToggleAuto: _toggleDriveAutoBackup,
             onRestore: _restoreDriveBackup,
           ),
           const SizedBox(height: 12),
@@ -379,36 +378,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _toggleDriveAutoBackup(bool enabled) async {
-    setState(() => _busy = true);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await _drive.setAutoBackupEnabled(enabled);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            enabled
-                ? 'Automatic Google Drive backup is on'
-                : 'Automatic Google Drive backup is off',
-          ),
-        ),
-      );
-      if (enabled) {
-        final result = await _drive.backupIfDue();
-        await _refreshDriveFiles();
-        if (result.success) {
-          messenger.showSnackBar(
-            const SnackBar(content: Text('Google Drive backup saved')),
-          );
-        }
-      }
-    } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _disconnectDrive() async {
     final confirmed = await confirmAction(
       context,
@@ -575,7 +544,6 @@ class _GoogleDriveBackupSection extends StatelessWidget {
     required this.onConnect,
     required this.onBackupNow,
     required this.onDisconnect,
-    required this.onToggleAuto,
     required this.onRestore,
   });
 
@@ -585,7 +553,6 @@ class _GoogleDriveBackupSection extends StatelessWidget {
   final VoidCallback onConnect;
   final VoidCallback onBackupNow;
   final VoidCallback onDisconnect;
-  final ValueChanged<bool> onToggleAuto;
   final ValueChanged<GoogleDriveBackupFile> onRestore;
 
   @override
@@ -726,26 +693,41 @@ class _GoogleDriveBackupSection extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: busy
-                    ? null
-                    : () => onToggleAuto(!service.autoBackupEnabled),
-                icon: Icon(
-                  service.autoBackupEnabled
-                      ? Icons.schedule
-                      : Icons.schedule_outlined,
+              // Static indicator, not a button: automatic backup is always
+              // on while Drive is connected and cannot be switched off by
+              // an accidental tap.
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: theme.colorScheme.outline),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                label: Text(service.autoBackupEnabled ? 'Auto off' : 'Auto on'),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.schedule,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Auto on',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
         Text(
-          service.autoBackupEnabled
-              ? 'Backs up once a day, only if your data changed. The latest '
-                    '$maxGoogleDriveBackups backups are kept in Drive.'
-              : 'Automatic backup is off. Tap Auto on to back up daily.',
+          'Automatic backup is always on. It backs up once a day, only if '
+          'your data changed. Only the latest backup is kept in Drive — '
+          'each new backup replaces the previous one.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
