@@ -26,10 +26,10 @@ on the phone.
   "full year"), sorted highest balance first, with a one-tap WhatsApp reminder.
 - **PDF proof** — A4 annual statement per student, a due summary report, and a
   printable receipt. Share through the native share sheet or print directly.
-- **Backup / restore** — export the `.db` file to Drive, iCloud or WhatsApp, and
-  restore it later. Connect Google Drive for automatic daily backups in a
-  visible `BatchLedger Backups` folder (kept for your lifetime), plus manual
-  restore on any device. The previous database is kept as a safety copy.
+- **Backup / restore** — connect Google Drive for automatic daily backups in
+  a visible `BatchLedger Backups` folder, choose a local/SAF folder, or export
+  the `.db` file manually. Restore from Drive or a `.db` file; the previous
+  database is kept as a safety copy.
 
 ## Screens
 
@@ -53,6 +53,8 @@ lib/
   database/db_helper.dart       schema, CRUD, settings, backup/restore
   providers/ledger_provider.dart reactive state and derived balances
   services/whatsapp_service.dart number normalisation, receipt text, wa.me launch
+  services/google_drive_backup_service.dart Google Sign-In + Drive API backup
+  services/local_backup_service.dart SAF folder backup
   services/pdf_service.dart     statements, receipts, due reports, share/print
   screens/                      dashboard, batches, batch detail, student detail,
                                 due report, settings
@@ -112,12 +114,69 @@ requires an Apple Developer signing identity and a provisioning profile.
   from Flutter (24), which satisfies all plugins.
 - **iOS** — `LSApplicationQueriesSchemes` contains `whatsapp` and `https`.
 
+## Google Drive backup
+
+BatchLedger can back up directly to the tutor's own Google Drive through the
+Google Drive API. This is the recommended cloud backup on Android because it
+does not depend on the phone manufacturer's file picker exposing a Drive
+folder — some Samsung devices do not offer Drive folders in the system folder
+picker.
+
+- **Connect Google Drive** — Settings → Google Drive backup → Connect.
+- **Scope** — the app requests only `drive.file`, so it can access the
+  `BatchLedger Backups` folder and backup files it creates, not the tutor's
+  other Drive files.
+- **Automatic backup** — always on while Drive is connected (no off switch,
+  so it cannot be disabled by an accidental tap). On Android it is scheduled
+  with WorkManager for 12 AM every day, even if the app is closed, and only
+  runs if data changed since the last Drive backup. Android may delay the
+  exact minute for battery saving; if the phone is off or offline at
+  midnight, the backup runs as soon as possible after, and opening the app
+  also runs the due-check as a fallback.
+- **Retention** — only the latest Drive backup is kept; each successful backup
+  replaces the previous one.
+- **Restore** — on a fresh installation, connecting Google Drive restores
+  the latest backup automatically; no manual selection is needed. Existing
+  local data is never overwritten automatically. Settings also lists stored
+  Drive backups with a Restore button for manual restore. Restoring
+  validates the database and keeps the previous database as a safety copy.
+- **Cost** — the Drive API Standard Tier is free and needs no billing account
+  or credit card. Backups count against each user's own Google storage.
+
+### Google Cloud setup (developer)
+
+The app cannot use Drive until the developer registers it in Google Cloud:
+
+1. Create/select a Google Cloud project and enable **Google Drive API**.
+2. Configure the OAuth consent screen. Add the scope
+   `https://www.googleapis.com/auth/drive.file`.
+3. Create an **Android** OAuth client for package
+   `com.batchledger.batch_ledger` with the SHA-1 fingerprint of every signing
+   key you ship/test with (debug, release, and Play App Signing if used).
+4. Create a **Web application** OAuth client. Its client ID is passed as
+   `GOOGLE_SERVER_CLIENT_ID` at build time.
+5. For iOS, create an **iOS** OAuth client for the bundle ID, pass it as
+   `GOOGLE_IOS_CLIENT_ID`, and add `GIDClientID` plus the reversed-client-ID
+   URL scheme to `ios/Runner/Info.plist`.
+6. Build with the client IDs (client IDs are identifiers, not secrets):
+
+   ```bash
+   flutter build apk --release \
+     --dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>.apps.googleusercontent.com
+   ```
+
+   For iOS add `--dart-define=GOOGLE_IOS_CLIENT_ID=<ios-client-id>`.
+
+Until this setup is done, tapping Connect will show a Google Sign-In
+configuration error. No server or Firebase project is required.
+
 ## Local backup folder
 
-BatchLedger can keep automatic daily copies of your ledger in a folder you pick
-yourself. Pick internal storage, an SD card, or a cloud folder such as Google
-Drive, OneDrive or Dropbox — the folder picker works with all of them, and no
-Google Cloud account, OAuth setup or credit card is required.
+BatchLedger can also keep automatic daily copies of your ledger in a folder
+you pick yourself. Pick internal storage, an SD card, or a cloud folder such
+as OneDrive or Dropbox. Some devices — notably some Samsung phones — do not
+offer Google Drive folders in this picker; use the Google Drive backup above
+on those devices.
 
 ```text
 Your chosen folder /

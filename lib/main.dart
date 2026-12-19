@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,12 +8,21 @@ import 'screens/batches_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/due_report_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/drive_backup_scheduler.dart';
+import 'services/google_drive_backup_service.dart';
 import 'services/local_backup_scheduler.dart';
 import 'services/local_backup_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Schedule the 12 AM Google Drive backup (Android background task).
+  // Not awaited: scheduling must never delay or block the first screen.
+  unawaited(
+    DriveBackupScheduler.initializeAndSchedule().catchError((Object error) {
+      debugPrint('Could not schedule midnight Drive backup: $error');
+    }),
+  );
   runApp(const BatchLedgerApp());
 }
 
@@ -65,17 +76,29 @@ class _HomeShellState extends State<HomeShell> {
     await localService.initialize();
     await LocalBackupScheduler.instance.onAppOpened();
 
+    // Google Drive backup needs the network, so do not block the first
+    // screen on it. It runs silently and only if already connected.
+    unawaited(_driveBackupCheck());
+
     if (!mounted) return;
 
     if (mounted) setState(() => _startupChecked = true);
   }
 
+  Future<void> _driveBackupCheck() async {
+    try {
+      final driveService = GoogleDriveBackupService.instance;
+      await driveService.initialize();
+      await driveService.backupIfDue();
+    } catch (error) {
+      debugPrint('Scheduled Google Drive backup failed: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_startupChecked) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final provider = context.watch<LedgerProvider>();
@@ -113,8 +136,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () =>
-                      context.read<LedgerProvider>().refresh(),
+                  onPressed: () => context.read<LedgerProvider>().refresh(),
                   child: const Text('Try again'),
                 ),
               ],
