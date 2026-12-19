@@ -23,8 +23,13 @@ import '../database/db_helper.dart';
 /// Android also requires an Android OAuth client registered for the app's
 /// package name and signing-certificate SHA-1. iOS additionally requires the
 /// reversed client ID URL scheme in `Info.plist`.
+// The Web OAuth client ID for the BatchLedger Google Cloud project. Client
+// IDs are public identifiers, not secrets, so the default is safe to commit;
+// GOOGLE_SERVER_CLIENT_ID can still override it for another project.
 const String _serverClientId = String.fromEnvironment(
   'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue:
+      '1023205159824-ml9v124ajo4d1heflj5uf38ejpef5eqp.apps.googleusercontent.com',
 );
 const String _iosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
