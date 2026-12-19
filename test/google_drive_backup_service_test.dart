@@ -1,3 +1,4 @@
+import 'package:batch_ledger/services/drive_backup_scheduler.dart';
 import 'package:batch_ledger/services/google_drive_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +28,57 @@ void main() {
           DateTime(2026, 12, 20, 0, 1),
         ),
         isTrue,
+      );
+    });
+  });
+
+  group('nextMidnight', () {
+    test('is the coming midnight later the same day', () {
+      expect(
+        nextMidnight(DateTime(2026, 12, 20, 15, 30)),
+        DateTime(2026, 12, 21),
+      );
+    });
+
+    test('just after midnight means the following midnight', () {
+      expect(
+        nextMidnight(DateTime(2026, 12, 20, 0, 1)),
+        DateTime(2026, 12, 21),
+      );
+    });
+
+    test('rolls over month and year ends', () {
+      expect(
+        nextMidnight(DateTime(2026, 12, 31, 23, 59)),
+        DateTime(2027, 1, 1),
+      );
+    });
+
+    test('delay until midnight is positive and under a day', () {
+      final delay = delayUntilNextMidnight(DateTime(2026, 12, 20, 23, 0));
+      expect(delay, const Duration(hours: 1));
+    });
+  });
+
+  group('shouldAutoRestoreDriveBackup', () {
+    test('fresh installation with a Drive backup restores automatically', () {
+      expect(
+        shouldAutoRestoreDriveBackup(hasLocalData: false, backupCount: 1),
+        isTrue,
+      );
+    });
+
+    test('existing local data is never overwritten automatically', () {
+      expect(
+        shouldAutoRestoreDriveBackup(hasLocalData: true, backupCount: 1),
+        isFalse,
+      );
+    });
+
+    test('no Drive backup means nothing to restore', () {
+      expect(
+        shouldAutoRestoreDriveBackup(hasLocalData: false, backupCount: 0),
+        isFalse,
       );
     });
   });

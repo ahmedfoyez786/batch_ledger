@@ -8,6 +8,7 @@ import 'screens/batches_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/due_report_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/drive_backup_scheduler.dart';
 import 'services/google_drive_backup_service.dart';
 import 'services/local_backup_scheduler.dart';
 import 'services/local_backup_service.dart';
@@ -15,6 +16,13 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Schedule the 12 AM Google Drive backup (Android background task).
+  // Not awaited: scheduling must never delay or block the first screen.
+  unawaited(
+    DriveBackupScheduler.initializeAndSchedule().catchError((Object error) {
+      debugPrint('Could not schedule midnight Drive backup: $error');
+    }),
+  );
   runApp(const BatchLedgerApp());
 }
 

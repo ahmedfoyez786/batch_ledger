@@ -127,13 +127,19 @@ picker.
   `BatchLedger Backups` folder and backup files it creates, not the tutor's
   other Drive files.
 - **Automatic backup** — always on while Drive is connected (no off switch,
-  so it cannot be disabled by an accidental tap); checked on app open, once a
-  day, only if data changed since the last Drive backup.
+  so it cannot be disabled by an accidental tap). On Android it is scheduled
+  with WorkManager for 12 AM every day, even if the app is closed, and only
+  runs if data changed since the last Drive backup. Android may delay the
+  exact minute for battery saving; if the phone is off or offline at
+  midnight, the backup runs as soon as possible after, and opening the app
+  also runs the due-check as a fallback.
 - **Retention** — only the latest Drive backup is kept; each successful backup
   replaces the previous one.
-- **Restore** — Settings lists stored Drive backups with a Restore button.
-  Restoring validates the database and keeps the previous database as a
-  safety copy.
+- **Restore** — on a fresh installation, connecting Google Drive restores
+  the latest backup automatically; no manual selection is needed. Existing
+  local data is never overwritten automatically. Settings also lists stored
+  Drive backups with a Restore button for manual restore. Restoring
+  validates the database and keeps the previous database as a safety copy.
 - **Cost** — the Drive API Standard Tier is free and needs no billing account
   or credit card. Backups count against each user's own Google storage.
 

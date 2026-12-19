@@ -102,6 +102,33 @@ class GoogleDriveBackupResult {
   bool get success => status == GoogleDriveBackupStatus.backedUp;
 }
 
+/// Whether connecting Drive should automatically restore the latest
+/// backup: only on a fresh installation (no local ledger data yet) when a
+/// backup exists in Drive. Existing local data is never overwritten
+/// automatically; the tutor can still restore manually from Settings.
+bool shouldAutoRestoreDriveBackup({
+  required bool hasLocalData,
+  required int backupCount,
+}) => !hasLocalData && backupCount > 0;
+
+/// Outcome of connecting Google Drive, including the automatic restore
+/// that happens on a fresh installation.
+class GoogleDriveConnectResult {
+  const GoogleDriveConnectResult({
+    this.restoredBackup = false,
+    this.restoredFileName,
+    this.restoreError,
+  });
+
+  /// True when the previous Drive backup was restored automatically.
+  final bool restoredBackup;
+  final String? restoredFileName;
+
+  /// Why automatic restore failed, if it was attempted and failed. The
+  /// account is still connected and manual restore remains available.
+  final String? restoreError;
+}
+
 /// A problem that can be shown directly to the tutor.
 class GoogleDriveBackupException implements Exception {
   const GoogleDriveBackupException(this.message);
@@ -191,7 +218,12 @@ class GoogleDriveBackupService extends ChangeNotifier {
   /// Connects Google Drive, asking the tutor to choose an account and grant
   /// the `drive.file` scope. Automatic daily backup is always on while
   /// connected.
-  Future<void> connect() async {
+  ///
+  /// On a fresh installation (no local ledger data yet), the latest Drive
+  /// backup is restored automatically, so signing in is all the tutor has
+  /// to do on a new device. Existing local data is never overwritten
+  /// automatically.
+  Future<GoogleDriveConnectResult> connect() async {
     await initialize();
     _requireSupportedPlatform();
 
@@ -213,7 +245,27 @@ class GoogleDriveBackupService extends ChangeNotifier {
     // Create/find the visible backup folder now, while the tutor is present,
     // so configuration or permission problems surface immediately.
     final api = drive.DriveApi(authorization.authClient(scopes: _scopes));
-    await _ensureFolder(api);
+    final folderId = await _ensureFolder(api);
+
+    // Fresh installation: restore the previous backup automatically.
+    try {
+      final backups = await _listBackups(api, folderId);
+      if (shouldAutoRestoreDriveBackup(
+        hasLocalData: await _db.hasData(),
+        backupCount: backups.length,
+      )) {
+        final latest = backups.first;
+        await _downloadAndRestore(api, latest);
+        return GoogleDriveConnectResult(
+          restoredBackup: true,
+          restoredFileName: latest.name,
+        );
+      }
+    } catch (error) {
+      debugPrint('Automatic Drive restore failed: $error');
+      return GoogleDriveConnectResult(restoreError: _friendlyError(error));
+    }
+    return const GoogleDriveConnectResult();
   }
 
   /// Disconnects Google Drive and revokes BatchLedger's Drive grant.
@@ -295,6 +347,13 @@ class GoogleDriveBackupService extends ChangeNotifier {
   Future<void> restoreBackup(GoogleDriveBackupFile file) async {
     await initialize();
     final api = await _driveApi(interactive: true);
+    await _downloadAndRestore(api, file);
+  }
+
+  Future<void> _downloadAndRestore(
+    drive.DriveApi api,
+    GoogleDriveBackupFile file,
+  ) async {
     final media = await api.files.get(
       file.id,
       downloadOptions: drive.DownloadOptions.fullMedia,

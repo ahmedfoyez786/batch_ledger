@@ -333,12 +333,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _connectDrive() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<LedgerProvider>();
     try {
-      await _drive.connect();
+      final connectResult = await _drive.connect();
+      if (connectResult.restoredBackup) {
+        // Fresh installation: the previous backup was restored
+        // automatically. Reload the ledger so the data appears everywhere.
+        await provider.refresh();
+      }
       await _refreshDriveFiles();
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Google Drive connected: ${_drive.accountEmail ?? ''}'),
+          content: Text(
+            connectResult.restoredBackup
+                ? 'Google Drive connected and your backup was restored '
+                      'automatically.'
+                : connectResult.restoreError != null
+                ? 'Google Drive connected, but automatic restore failed: '
+                      '${connectResult.restoreError} You can restore '
+                      'manually below.'
+                : 'Google Drive connected: ${_drive.accountEmail ?? ''}',
+          ),
         ),
       );
       final result = await _drive.backupIfDue();
@@ -606,10 +621,12 @@ class _GoogleDriveBackupSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Connect your Google account and BatchLedger will save a daily '
-            'copy of your ledger in a "$googleDriveBackupFolderName" folder '
-            'in your Drive. BatchLedger can access only files it creates, '
-            'not your other Drive files.',
+            'Connect your Google account and BatchLedger will save a copy '
+            'of your ledger at 12 AM every day in a '
+            '"$googleDriveBackupFolderName" folder '
+            'in your Drive. On a fresh installation, signing in restores '
+            'your previous backup automatically. BatchLedger can access '
+            'only files it creates, not your other Drive files.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -725,9 +742,10 @@ class _GoogleDriveBackupSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Automatic backup is always on. It backs up once a day, only if '
-          'your data changed. Only the latest backup is kept in Drive — '
-          'each new backup replaces the previous one.',
+          'Automatic backup is always on. It backs up at 12 AM every day, '
+          'even if the app is closed, only if your data changed. Only the '
+          'latest backup is kept in Drive — each new backup replaces the '
+          'previous one.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
