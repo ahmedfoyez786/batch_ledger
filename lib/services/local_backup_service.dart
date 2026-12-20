@@ -17,6 +17,10 @@ const String _localChangeTokenKey = 'local_change_token';
 /// Maximum number of local backup files to keep.
 const int _maxLocalBackups = 5;
 
+final RegExp _localBackupNamePattern = RegExp(
+  r'^batchledger_backup_\d{8}_\d{6}\.db$',
+);
+
 /// Result of a local backup attempt.
 class LocalBackupResult {
   const LocalBackupResult(
@@ -100,13 +104,15 @@ class LocalBackupService extends ChangeNotifier {
   Future<void> initialize() async {
     if (_loaded) return;
     _folderLocation = _nullIfBlank(await _db.getSetting(_localFolderKey));
-    _folderName = _nullIfBlank(await _db.getSetting(_localFolderNameKey)) ??
+    _folderName =
+        _nullIfBlank(await _db.getSetting(_localFolderNameKey)) ??
         _fallbackFolderName(_folderLocation);
     _autoBackupEnabled = (await _db.getSetting(_localAutoBackupKey)) == '1';
     final last = await _db.getSetting(_localLastBackupKey);
     _lastBackupAt = DateTime.tryParse(last ?? '')?.toLocal();
-    _changeTokenAtLastBackup =
-        _nullIfBlank(await _db.getSetting(_localChangeTokenKey));
+    _changeTokenAtLastBackup = _nullIfBlank(
+      await _db.getSetting(_localChangeTokenKey),
+    );
     _loaded = true;
     notifyListeners();
   }
@@ -179,22 +185,21 @@ class LocalBackupService extends ChangeNotifier {
     try {
       files = await BackupStorage.list(location);
     } catch (error) {
-      debugPrint('Could not list local backups: $error');
+      debugPrint('Could not list local backups (${error.runtimeType})');
       return const <BackupFile>[];
     }
 
-    final backups = files
-        .where((file) =>
-            p.extension(file.name) == '.db' &&
-            p.basename(file.name).startsWith('batchledger_backup_'))
-        .toList()
-      ..sort((a, b) {
-        final byTime = b.modified.compareTo(a.modified);
-        if (byTime != 0) return byTime;
-        // Names embed the timestamp, so they break ties when a provider does
-        // not report a modification time.
-        return b.name.compareTo(a.name);
-      });
+    final backups =
+        files
+            .where((file) => _localBackupNamePattern.hasMatch(file.name))
+            .toList()
+          ..sort((a, b) {
+            final byTime = b.modified.compareTo(a.modified);
+            if (byTime != 0) return byTime;
+            // Names embed the timestamp, so they break ties when a provider does
+            // not report a modification time.
+            return b.name.compareTo(a.name);
+          });
     return backups;
   }
 
@@ -270,7 +275,7 @@ class LocalBackupService extends ChangeNotifier {
       try {
         await _enforceRetention();
       } catch (error) {
-        debugPrint('Local backup retention failed: $error');
+        debugPrint('Local backup retention failed (${error.runtimeType})');
       }
 
       return LocalBackupResult(
@@ -279,8 +284,8 @@ class LocalBackupService extends ChangeNotifier {
         fileName: saved.name,
         bytes: saved.size,
       );
-    } catch (error, stack) {
-      debugPrint('Local backup failed: $error\n$stack');
+    } catch (error) {
+      debugPrint('Local backup failed (${error.runtimeType})');
       return LocalBackupResult(
         LocalBackupStatus.failed,
         message: error.toString(),
@@ -303,7 +308,7 @@ class LocalBackupService extends ChangeNotifier {
       try {
         await BackupStorage.delete(file);
       } catch (error) {
-        debugPrint('Could not delete old local backup: $error');
+        debugPrint('Could not delete old local backup (${error.runtimeType})');
       }
     }
     notifyListeners();

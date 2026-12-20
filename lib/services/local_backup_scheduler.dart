@@ -16,8 +16,7 @@ class LocalBackupScheduler {
 
   bool _initialized = false;
 
-  bool get isSupported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<void> initialize() async {
     if (!isSupported || _initialized) return;
@@ -33,7 +32,7 @@ class LocalBackupScheduler {
     try {
       await service.backupIfDue();
     } catch (error) {
-      debugPrint('Scheduled local backup failed: $error');
+      debugPrint('Scheduled local backup failed (${error.runtimeType})');
     }
   }
 }

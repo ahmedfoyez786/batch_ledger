@@ -68,6 +68,15 @@ String googleDriveBackupFileName(DateTime now) {
   return 'batchledger_backup_$stamp.db';
 }
 
+final RegExp _googleDriveBackupNamePattern = RegExp(
+  r'^batchledger_backup_\d{8}_\d{6}\.db$',
+);
+
+/// Only files created by BatchLedger's backup flow are eligible for listing,
+/// restore, or retention deletion.
+bool isGoogleDriveBackupFileName(String name) =>
+    _googleDriveBackupNamePattern.hasMatch(name);
+
 /// A backup file stored in Google Drive.
 class GoogleDriveBackupFile {
   const GoogleDriveBackupFile({
@@ -210,7 +219,9 @@ class GoogleDriveBackupService extends ChangeNotifier {
       } catch (error) {
         // Keep the connected state visible. A later manual action can show a
         // useful reconnect message if the grant really has gone away.
-        debugPrint('Could not restore Google Drive session: $error');
+        debugPrint(
+          'Could not restore Google Drive session (${error.runtimeType})',
+        );
       }
     }
   }
@@ -262,7 +273,7 @@ class GoogleDriveBackupService extends ChangeNotifier {
         );
       }
     } catch (error) {
-      debugPrint('Automatic Drive restore failed: $error');
+      debugPrint('Automatic Drive restore failed (${error.runtimeType})');
       return GoogleDriveConnectResult(restoreError: _friendlyError(error));
     }
     return const GoogleDriveConnectResult();
@@ -277,7 +288,7 @@ class GoogleDriveBackupService extends ChangeNotifier {
       await _ensureSignInInitialized();
       await _signIn.disconnect();
     } catch (error) {
-      debugPrint('Google Drive disconnect failed: $error');
+      debugPrint('Google Drive disconnect failed (${error.runtimeType})');
     }
 
     _account = null;
@@ -354,13 +365,27 @@ class GoogleDriveBackupService extends ChangeNotifier {
     drive.DriveApi api,
     GoogleDriveBackupFile file,
   ) async {
+    if (!isGoogleDriveBackupFileName(file.name) ||
+        file.size <= 0 ||
+        file.size > DbHelper.maxBackupBytes) {
+      throw const GoogleDriveBackupException(
+        'That Drive file is not a valid BatchLedger backup.',
+      );
+    }
     final media = await api.files.get(
       file.id,
       downloadOptions: drive.DownloadOptions.fullMedia,
     ) as drive.Media;
 
     final bytes = BytesBuilder(copy: false);
+    var downloaded = 0;
     await for (final chunk in media.stream) {
+      downloaded += chunk.length;
+      if (downloaded > DbHelper.maxBackupBytes) {
+        throw const GoogleDriveBackupException(
+          'That Drive backup is too large to restore safely.',
+        );
+      }
       bytes.add(chunk);
     }
     await _db.restoreBackupBytes(bytes.takeBytes());
@@ -426,7 +451,9 @@ class GoogleDriveBackupService extends ChangeNotifier {
       try {
         await _enforceRetention(api, folderId);
       } catch (error) {
-        debugPrint('Google Drive backup retention failed: $error');
+        debugPrint(
+          'Google Drive backup retention failed (${error.runtimeType})',
+        );
       }
 
       return GoogleDriveBackupResult(
@@ -435,8 +462,8 @@ class GoogleDriveBackupService extends ChangeNotifier {
         fileName: uploaded.name ?? name,
         bytes: int.tryParse(uploaded.size ?? '') ?? bytes.length,
       );
-    } catch (error, stack) {
-      debugPrint('Google Drive backup failed: $error\n$stack');
+    } catch (error) {
+      debugPrint('Google Drive backup failed (${error.runtimeType})');
       return GoogleDriveBackupResult(
         GoogleDriveBackupStatus.failed,
         message: _friendlyError(error),
@@ -457,18 +484,23 @@ class GoogleDriveBackupService extends ChangeNotifier {
     final result = await api.files.list(
       q:
           "'$folderId' in parents and trashed = false "
-          "and name contains 'batchledger_backup_'",
+          "and appProperties has { key='batchledgerBackup' and value='true' }",
       spaces: 'drive',
       orderBy: 'modifiedTime desc',
       pageSize: 100,
-      $fields: 'files(id,name,size,modifiedTime,createdTime)',
+      $fields: 'files(id,name,size,modifiedTime,createdTime,appProperties)',
     );
 
     final files = <GoogleDriveBackupFile>[];
     for (final file in result.files ?? const <drive.File>[]) {
       final id = file.id;
       final name = file.name;
-      if (id == null || name == null || !name.endsWith('.db')) continue;
+      if (id == null ||
+          name == null ||
+          !isGoogleDriveBackupFileName(name) ||
+          file.appProperties?['batchledgerBackup'] != 'true') {
+        continue;
+      }
       files.add(
         GoogleDriveBackupFile(
           id: id,
@@ -493,7 +525,9 @@ class GoogleDriveBackupService extends ChangeNotifier {
       try {
         await api.files.delete(file.id);
       } catch (error) {
-        debugPrint('Could not delete old Drive backup ${file.name}: $error');
+        debugPrint(
+          'Could not delete an old Drive backup (${error.runtimeType})',
+        );
       }
     }
   }
@@ -504,9 +538,12 @@ class GoogleDriveBackupService extends ChangeNotifier {
       try {
         final existing = await api.files.get(
           savedId,
-          $fields: 'id,name,mimeType,trashed',
+          $fields: 'id,name,mimeType,trashed,appProperties',
         ) as drive.File;
-        if (existing.id != null && existing.trashed != true) {
+        if (existing.id != null &&
+            existing.trashed != true &&
+            existing.mimeType == 'application/vnd.google-apps.folder' &&
+            existing.appProperties?['batchledgerBackupFolder'] == 'true') {
           return existing.id!;
         }
       } catch (_) {
@@ -519,12 +556,19 @@ class GoogleDriveBackupService extends ChangeNotifier {
       q:
           "name = '$googleDriveBackupFolderName' "
           "and mimeType = 'application/vnd.google-apps.folder' "
-          'and trashed = false',
+          'and trashed = false '
+          "and appProperties has { key='batchledgerBackupFolder' and value='true' }",
       spaces: 'drive',
       pageSize: 10,
-      $fields: 'files(id,name,modifiedTime)',
+      $fields: 'files(id,name,modifiedTime,appProperties)',
     );
-    final existing = found.files?.where((file) => file.id != null).firstOrNull;
+    final existing = found.files
+        ?.where(
+          (file) =>
+              file.id != null &&
+              file.appProperties?['batchledgerBackupFolder'] == 'true',
+        )
+        .firstOrNull;
     if (existing?.id != null) {
       await _saveFolderId(existing!.id!);
       return existing.id!;

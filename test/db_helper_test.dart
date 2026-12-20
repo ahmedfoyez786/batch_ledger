@@ -1,13 +1,17 @@
+import 'dart:io';
+
 import 'package:batch_ledger/database/db_helper.dart';
 import 'package:batch_ledger/models/batch.dart';
 import 'package:batch_ledger/models/payment.dart';
 import 'package:batch_ledger/models/student.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
 
 /// Exercises the real SQLite schema through the FFI factory.
 void main() {
   setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
@@ -104,14 +108,8 @@ void main() {
     }
 
     expect(await DbHelper.instance.getPayments(), hasLength(3));
-    expect(
-      await DbHelper.instance.getPayments(studentId: rahim),
-      hasLength(2),
-    );
-    expect(
-      await DbHelper.instance.getPayments(year: 2026),
-      hasLength(2),
-    );
+    expect(await DbHelper.instance.getPayments(studentId: rahim), hasLength(2));
+    expect(await DbHelper.instance.getPayments(year: 2026), hasLength(2));
     expect(
       await DbHelper.instance.getPayments(studentId: karim, year: 2026),
       hasLength(1),
@@ -182,4 +180,109 @@ void main() {
     await DbHelper.instance.setSetting('currency', '৳');
     expect(await DbHelper.instance.getSetting('currency'), '৳');
   });
+
+  test('change token changes on edits and non-maximum deletions', () async {
+    final batchId = await addBatch();
+    final firstStudent = await addStudent(batchId, name: 'First');
+    await addStudent(batchId, name: 'Second');
+
+    final beforeEdit = await DbHelper.instance.getChangeToken();
+    final student = (await DbHelper.instance.getStudents()).firstWhere(
+      (item) => item.id == firstStudent,
+    );
+    await DbHelper.instance.updateStudent(
+      student.copyWith(monthlyFee: 2000, whatsappNumber: '01812345678'),
+    );
+    final afterEdit = await DbHelper.instance.getChangeToken();
+    expect(afterEdit, isNot(beforeEdit));
+
+    await DbHelper.instance.deleteStudent(firstStudent);
+    final afterDelete = await DbHelper.instance.getChangeToken();
+    expect(afterDelete, isNot(afterEdit));
+
+    await DbHelper.instance.setSetting(
+      'google_drive_last_backup_at',
+      '2026-12-20T00:00:00Z',
+    );
+    expect(await DbHelper.instance.getChangeToken(), afterDelete);
+
+    await DbHelper.instance.setSetting('currency', '৳', trackChange: true);
+    expect(await DbHelper.instance.getChangeToken(), isNot(afterDelete));
+  });
+
+  test('restore rejects non-SQLite and oversized backups', () async {
+    await expectLater(
+      DbHelper.instance.restoreBackupBytes(
+        Uint8List.fromList('not a database'.codeUnits),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      DbHelper.instance.restoreBackupBytes(
+        Uint8List(DbHelper.maxBackupBytes + 1),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test(
+    'backup copy removes device settings and restore preserves current ones',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('batchledger-test-');
+      addTearDown(() async {
+        if (await temp.exists()) await temp.delete(recursive: true);
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => temp.path,
+          );
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/path_provider'),
+              null,
+            );
+      });
+
+      await addBatch();
+      await DbHelper.instance.setSetting(
+        'google_drive_account_email',
+        'owner@example.com',
+      );
+      await DbHelper.instance.setSetting('local_backup_folder', 'content://x');
+
+      final backup = await DbHelper.instance.createBackupFile();
+      final copy = await openDatabase(backup.path, readOnly: true);
+      try {
+        final rows = await copy.query(
+          'app_settings',
+          where: 'key IN (?, ?)',
+          whereArgs: ['google_drive_account_email', 'local_backup_folder'],
+        );
+        expect(rows, isEmpty);
+      } finally {
+        await copy.close();
+      }
+
+      // Simulate an older/foreign backup that still contains device settings.
+      final foreign = await openDatabase(backup.path);
+      await foreign.insert('app_settings', {
+        'key': 'google_drive_account_email',
+        'value': 'foreign@example.com',
+      });
+      await foreign.close();
+
+      await DbHelper.instance.restoreBackup(backup.path);
+      expect(
+        await DbHelper.instance.getSetting('google_drive_account_email'),
+        'owner@example.com',
+      );
+      expect(
+        await DbHelper.instance.getSetting('local_backup_folder'),
+        'content://x',
+      );
+      expect(await DbHelper.instance.getBatches(), hasLength(1));
+    },
+  );
 }

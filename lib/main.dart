@@ -20,7 +20,9 @@ void main() {
   // Not awaited: scheduling must never delay or block the first screen.
   unawaited(
     DriveBackupScheduler.initializeAndSchedule().catchError((Object error) {
-      debugPrint('Could not schedule midnight Drive backup: $error');
+      debugPrint(
+        'Could not schedule midnight Drive backup (${error.runtimeType})',
+      );
     }),
   );
   runApp(const BatchLedgerApp());
@@ -91,7 +93,7 @@ class _HomeShellState extends State<HomeShell> {
       await driveService.initialize();
       await driveService.backupIfDue();
     } catch (error) {
-      debugPrint('Scheduled Google Drive backup failed: $error');
+      debugPrint('Scheduled Google Drive backup failed (${error.runtimeType})');
     }
   }
 
