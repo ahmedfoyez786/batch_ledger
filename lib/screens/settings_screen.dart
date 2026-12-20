@@ -237,7 +237,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('Version 1.0.1', style: theme.textTheme.bodySmall),
+                  Text('Version 1.0.2', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Text(
                     'Offline-first tuition fee ledger for private tutors. '
