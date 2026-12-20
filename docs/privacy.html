@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Privacy Policy for BatchLedger, an offline-first tuition fee ledger for private tutors with optional Google Drive backup.">
+  <title>BatchLedger Privacy Policy</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="./"><span class="logo" aria-hidden="true">B</span> BatchLedger</a>
+        <div class="nav-links">
+          <a href="./">Home</a>
+          <a href="privacy.html" aria-current="page">Privacy Policy</a>
+          <a href="mailto:ahmedfoyez786@gmail.com">Contact</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="policy">
+      <h1>BatchLedger Privacy Policy</h1>
+      <p class="updated">Effective date: 20 December 2026</p>
+
+      <p>BatchLedger is an offline-first tuition fee ledger for private tutors. It is developed by Foyez Ahmed. This policy explains what information the app handles, where it is stored, when it leaves the device, and the choices available to the tutor using the app.</p>
+
+      <h2>1. Information entered in the app</h2>
+      <p>BatchLedger stores information that the tutor enters, which may include:</p>
+      <ul>
+        <li>batch names, schedules, and default fees;</li>
+        <li>student names, WhatsApp numbers, monthly fees, joining month and year, and active or inactive status;</li>
+        <li>payment amounts, payment dates, fee months and years, and optional payment notes;</li>
+        <li>the selected currency symbol and backup settings.</li>
+      </ul>
+      <p>Student records may relate to minors. The tutor using BatchLedger is responsible for having any consent or other legal basis required to record and use student or guardian information.</p>
+
+      <h2>2. Local storage and no BatchLedger server</h2>
+      <p>The ledger is stored in a SQLite database on the tutor’s device. BatchLedger does not require a BatchLedger account and does not operate a server that receives the tutor’s batches, students, payments, or backups.</p>
+      <p>BatchLedger does not include advertising, analytics, or tracking SDKs. The developer does not sell personal information and does not receive the tutor’s ledger data through the app.</p>
+      <p>Android Auto Backup and Android device-to-device copying of BatchLedger app data are disabled. Backup happens only through the backup options described below.</p>
+
+      <h2>3. Optional Google Drive backup</h2>
+      <p>A tutor may choose to connect a Google account for backup. If connected, BatchLedger:</p>
+      <ul>
+        <li>uses Google Sign-In to identify the connected account;</li>
+        <li>requests only the <code>https://www.googleapis.com/auth/drive.file</code> permission;</li>
+        <li>creates or uses a “BatchLedger Backups” folder in that tutor’s own Google Drive;</li>
+        <li>uploads a copy of the ledger database to that folder when the tutor taps “Back up now” and during automatic daily backup, including a scheduled midnight backup when data has changed;</li>
+        <li>keeps only the latest Google Drive backup and deletes older BatchLedger backup files it created;</li>
+        <li>can download and restore the latest backup when the tutor requests restore, or automatically on a fresh installation after the tutor connects the Google account and no local ledger data exists.</li>
+      </ul>
+      <p>The <code>drive.file</code> permission is limited to files and folders created or opened by BatchLedger. It does not give BatchLedger access to the tutor’s other Google Drive files.</p>
+      <p>To show the connected account and prevent backup to the wrong account, BatchLedger stores the connected Google account email address, account identifier, backup folder identifier, last backup time, and change-detection information locally on the device. Account and device-specific backup settings are removed from backup copies created by current versions of the app.</p>
+      <p>Google processes the connected account and Drive files under Google’s own terms and privacy policy. The developer does not receive the tutor’s Google password, Drive backup, or other Drive files.</p>
+      <p>BatchLedger’s use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Google user data is used only to provide the backup and restore features described in this policy.</p>
+
+      <h2>4. Local-folder, exported, and shared backups</h2>
+      <p>A tutor may choose a local or cloud-provider folder for automatic local backup, export a backup file, or share a backup through another app. Those actions happen only when the tutor chooses them or configures the folder.</p>
+      <p>BatchLedger backup files are unencrypted SQLite <code>.db</code> files. Anyone who obtains a backup file may be able to read the student, guardian-contact, and payment information inside it. Tutors should protect their device and accounts, avoid sharing backup files publicly, and only send backups to people and services they trust.</p>
+
+      <h2>5. WhatsApp receipts, reminders, and PDFs</h2>
+      <p>When the tutor chooses to send a receipt or reminder, BatchLedger opens WhatsApp or a browser link with a pre-filled message containing the relevant student, fee, payment, or due information. The tutor reviews and sends the message in WhatsApp. WhatsApp processes that message under its own terms and privacy policy.</p>
+      <p>When the tutor creates or shares a PDF receipt, due report, or statement, the PDF contains the information shown in that document. It is shared only through the destination the tutor selects.</p>
+
+      <h2>6. Permissions</h2>
+      <p>BatchLedger uses internet access for optional Google Drive backup. Android may also grant notification or foreground-service permissions used by the background backup scheduler. BatchLedger does not request access to the tutor’s contacts, photos, microphone, camera, or precise location for its core ledger features.</p>
+
+      <h2>7. Retention and deletion</h2>
+      <p>Ledger information remains on the device until the tutor edits or deletes it, restores another backup, clears the app’s storage, or uninstalls the app. Restoring a backup keeps the previous database as a safety copy on the device.</p>
+      <p>To stop Google Drive backup, the tutor can disconnect Google Drive in BatchLedger settings and can also revoke BatchLedger’s access from their Google Account permissions page. Disconnecting does not delete the existing backup from Google Drive. To delete it, the tutor can delete the “BatchLedger Backups” folder or backup file in Google Drive.</p>
+      <p>To delete local-folder or exported backups, the tutor can delete those files from the folder or service where they were saved. Because the developer does not receive or store the tutor’s ledger on a BatchLedger server, the developer cannot delete device, Google Drive, local-folder, WhatsApp, or exported copies on the tutor’s behalf.</p>
+
+      <h2>8. Security</h2>
+      <p>BatchLedger relies on the device operating system’s app sandbox and the security of the tutor’s device and accounts. Current versions validate restore files, limit restore file size, remove account/device settings from backup copies, and restrict Drive restore and retention to BatchLedger-created backup files.</p>
+      <p>No method of storage or transmission is completely secure. Because backup files are unencrypted, protecting the phone, Google account, local backup folder, and exported files is especially important. Using a device lock and two-step verification for important accounts is recommended.</p>
+
+      <h2>9. Children’s information</h2>
+      <p>BatchLedger is a tool for tutors and is not directed to children as its users. A tutor may record information about students who are minors only where the tutor has appropriate permission or another lawful basis. The developer does not knowingly collect children’s information through a BatchLedger server because the app has no such server.</p>
+
+      <h2>10. Changes to this policy</h2>
+      <p>This policy may be updated when BatchLedger’s features or data practices change. The updated policy will be posted on this page with a new effective date. Material changes to Google Drive backup will be reflected here before or when the changed feature is released.</p>
+
+      <h2>11. Contact</h2>
+      <p>For privacy questions or support, contact Foyez Ahmed at <a href="mailto:ahmedfoyez786@gmail.com">ahmedfoyez786@gmail.com</a>.</p>
+
+      <p><a href="./">Return to the BatchLedger homepage</a></p>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <span>© 2026 Foyez Ahmed. BatchLedger.</span>
+      <span><a href="./">Home</a> · <a href="mailto:ahmedfoyez786@gmail.com">Contact</a></span>
+    </div>
+  </footer>
+</body>
+</html>
