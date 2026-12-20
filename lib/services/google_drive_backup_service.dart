@@ -5,7 +5,11 @@ import 'dart:typed_data';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart'
+    as gsi_platform;
 import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:googleapis_auth/googleapis_auth.dart' as gapis_auth;
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../database/db_helper.dart';
@@ -213,17 +217,11 @@ class GoogleDriveBackupService extends ChangeNotifier {
     _loaded = true;
     notifyListeners();
 
-    if (isConnected && isSupportedPlatform) {
-      try {
-        await _restoreSession();
-      } catch (error) {
-        // Keep the connected state visible. A later manual action can show a
-        // useful reconnect message if the grant really has gone away.
-        debugPrint(
-          'Could not restore Google Drive session (${error.runtimeType})',
-        );
-      }
-    }
+    // Do not restore the Google Sign-In session here. On Android,
+    // attemptLightweightAuthentication() can show the account chooser when
+    // multiple authorized accounts are on the phone, which made it pop up
+    // on every app start. Drive operations request a silent authorization
+    // token for the saved account instead.
   }
 
   /// Connects Google Drive, asking the tutor to choose an account and grant
@@ -596,9 +594,64 @@ class GoogleDriveBackupService extends ChangeNotifier {
     await _db.setSetting(_folderIdKey, id);
   }
 
+  /// Requests a Drive access token for the already-connected account
+  /// without authentication UI.
+  ///
+  /// `attemptLightweightAuthentication()` can still show Android's account
+  /// chooser when more than one Google account on the phone has authorized
+  /// the app. That made the chooser appear on every app start because
+  /// Settings lists Drive backups during startup. Authorization for the
+  /// saved account with `promptIfUnauthorized: false` is truly silent: it
+  /// either returns a token for the existing grant or returns null.
+  Future<drive.DriveApi?> _silentDriveApiForSavedAccount() async {
+    if (!Platform.isAndroid || _accountEmail == null) return null;
+    await _ensureSignInInitialized();
+    try {
+      final tokenData = await gsi_platform.GoogleSignInPlatform.instance
+          .clientAuthorizationTokensForScopes(
+            gsi_platform.ClientAuthorizationTokensForScopesParameters(
+              request: gsi_platform.AuthorizationRequestDetails(
+                scopes: _scopes,
+                userId: _accountId,
+                email: _accountEmail,
+                promptIfUnauthorized: false,
+              ),
+            ),
+          );
+      final accessToken = tokenData?.accessToken;
+      if (accessToken == null || accessToken.isEmpty) return null;
+      final credentials = gapis_auth.AccessCredentials(
+        gapis_auth.AccessToken(
+          'Bearer',
+          accessToken,
+          DateTime.now().toUtc().add(const Duration(minutes: 55)),
+        ),
+        null,
+        _scopes,
+      );
+      return drive.DriveApi(
+        gapis_auth.authenticatedClient(http.Client(), credentials),
+      );
+    } catch (error) {
+      debugPrint(
+        'Silent Google Drive authorization failed (${error.runtimeType})',
+      );
+      return null;
+    }
+  }
+
   Future<drive.DriveApi> _driveApi({required bool interactive}) async {
     _requireSupportedPlatform();
-    var account = _account ?? await _restoreSession();
+    if (!interactive) {
+      final silentApi = await _silentDriveApiForSavedAccount();
+      if (silentApi != null) return silentApi;
+      throw const GoogleDriveBackupException(
+        'Google Drive needs to be reconnected in Settings.',
+      );
+    }
+    final silentApi = await _silentDriveApiForSavedAccount();
+    if (silentApi != null) return silentApi;
+    var account = _account;
     if (account == null && interactive) {
       account = await _authenticate();
     }
@@ -638,15 +691,6 @@ class GoogleDriveBackupService extends ChangeNotifier {
       );
     }
     return drive.DriveApi(authorization.authClient(scopes: _scopes));
-  }
-
-  Future<GoogleSignInAccount?> _restoreSession() async {
-    await _ensureSignInInitialized();
-    final future = _signIn.attemptLightweightAuthentication();
-    if (future == null) return _account;
-    final account = await future;
-    if (account != null) _account = account;
-    return account;
   }
 
   Future<GoogleSignInAccount> _authenticate() async {
