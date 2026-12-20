@@ -58,6 +58,11 @@ void main() {
       final delay = delayUntilNextMidnight(DateTime(2026, 12, 20, 23, 0));
       expect(delay, const Duration(hours: 1));
     });
+
+    test('exact midnight alarm requires Android exact-alarm permission', () {
+      expect(shouldUseExactMidnightAlarm(true), isTrue);
+      expect(shouldUseExactMidnightAlarm(false), isFalse);
+    });
   });
 
   group('shouldAutoRestoreDriveBackup', () {

@@ -176,6 +176,7 @@ class GoogleDriveBackupService extends ChangeNotifier {
   DateTime? _lastBackupAt;
   String? _changeTokenAtLastBackup;
   bool _loaded = false;
+  bool _isAutomaticBackupInProgress = false;
   bool _signInInitialized = false;
   Future<void>? _initializing;
 
@@ -195,6 +196,11 @@ class GoogleDriveBackupService extends ChangeNotifier {
   /// way to stop automatic backups.
   bool get autoBackupEnabled => isConnected;
   DateTime? get lastBackupAt => _lastBackupAt;
+
+  /// True while an automatic (non-interactive) Drive backup is running.
+  /// The UI listens to this to show a progress bar when a due backup runs
+  /// immediately after the app is opened.
+  bool get isAutomaticBackupInProgress => _isAutomaticBackupInProgress;
 
   /// Loads saved settings and, if previously connected, quietly restores the
   /// Google Sign-In session when the platform allows it.
@@ -396,6 +402,23 @@ class GoogleDriveBackupService extends ChangeNotifier {
   }
 
   Future<GoogleDriveBackupResult> _performBackup({
+    required bool interactive,
+  }) async {
+    if (!interactive && !_isAutomaticBackupInProgress) {
+      _isAutomaticBackupInProgress = true;
+      notifyListeners();
+    }
+    try {
+      return await _performBackupInternal(interactive: interactive);
+    } finally {
+      if (!interactive && _isAutomaticBackupInProgress) {
+        _isAutomaticBackupInProgress = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<GoogleDriveBackupResult> _performBackupInternal({
     required bool interactive,
   }) async {
     await initialize();

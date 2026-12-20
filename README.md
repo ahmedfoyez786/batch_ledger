@@ -127,12 +127,15 @@ picker.
   `BatchLedger Backups` folder and backup files it creates, not the tutor's
   other Drive files.
 - **Automatic backup** — always on while Drive is connected (no off switch,
-  so it cannot be disabled by an accidental tap). On Android it is scheduled
-  with WorkManager for 12 AM every day, even if the app is closed, and only
-  runs if data changed since the last Drive backup. Android may delay the
-  exact minute for battery saving; if the phone is off or offline at
-  midnight, the backup runs as soon as possible after, and opening the app
-  also runs the due-check as a fallback.
+  so it cannot be disabled by an accidental tap). On Android an AlarmManager
+  alarm wakes BatchLedger at 12 AM every day, even if the app is closed, and
+  WorkManager is armed as a fallback/retry path. Exact 12:00 timing requires
+  the user to allow exact alarms for BatchLedger in Android settings
+  (Settings → Google Drive backup → Allow exact 12 AM backup); without that
+  permission Android may delay the midnight backup. The backup only runs if
+  data changed since the last Drive backup. If the phone is off or offline at
+  midnight, opening the app runs the due backup immediately and shows a
+  progress bar while it uploads.
 - **Retention** — only the latest Drive backup is kept; each successful backup
   replaces the previous one.
 - **Restore** — on a fresh installation, connecting Google Drive restores
