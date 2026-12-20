@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BatchLedger is an offline-first tuition fee ledger for private tutors, with batches, students, dues, payments, WhatsApp receipts, PDF statements, and optional Google Drive backup.">
+  <title>BatchLedger — Tuition fee ledger for private tutors</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="./"><span class="logo" aria-hidden="true">B</span> BatchLedger</a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#backup">Backup</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="https://github.com/ahmedfoyez786/batch_ledger">GitHub</a>
+        </div>
+      </nav>
+      <section class="hero">
+        <div class="eyebrow">For private tutors</div>
+        <h1>Know who paid, who owes, and what is due.</h1>
+        <p>BatchLedger is an offline-first Android app for managing tuition batches, students, monthly fees, dues, partial payments, advances, WhatsApp receipts, and PDF statements.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/ahmedfoyez786/batch_ledger">View the project</a>
+          <a class="button secondary" href="privacy.html">Read the Privacy Policy</a>
+        </div>
+      </section>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="features" class="grid" aria-label="BatchLedger features">
+      <article class="card">
+        <h2>Batches and students</h2>
+        <p>Create tuition batches, add students with WhatsApp numbers and monthly fees, and track joining months and active or inactive status.</p>
+      </article>
+      <article class="card">
+        <h2>Fees, dues, and payments</h2>
+        <p>Record full, partial, and advance payments. BatchLedger calculates monthly dues, yearly summaries, and outstanding balances.</p>
+      </article>
+      <article class="card">
+        <h2>Receipts and statements</h2>
+        <p>Send a pre-filled WhatsApp receipt or reminder, and create PDF receipts, due reports, and student statements.</p>
+      </article>
+    </section>
+
+    <section class="section two-column">
+      <div>
+        <h2>Offline-first by design</h2>
+        <p>The core ledger works on the tutor’s phone without a BatchLedger account, subscription, advertising, analytics, or a BatchLedger server. Student and payment records are stored in a local SQLite database on the device.</p>
+        <ul class="checklist">
+          <li>No BatchLedger account is required.</li>
+          <li>No advertising or analytics SDK is included.</li>
+          <li>WhatsApp and PDF sharing happen only when the tutor chooses to send or share them.</li>
+          <li>Android Auto Backup copying of app data is disabled; backup is explicit and user-controlled.</li>
+        </ul>
+      </div>
+      <aside class="card">
+        <h3>Who is it for?</h3>
+        <p>BatchLedger is made for private tutors and small tuition batches who currently track fees in notebooks, spreadsheets, or chat messages and want a clear monthly record on their phone.</p>
+      </aside>
+    </section>
+
+    <section id="backup" class="section two-column">
+      <div>
+        <h2>Optional Google Drive backup</h2>
+        <p>If the tutor connects Google Drive, BatchLedger creates a “BatchLedger Backups” folder in that tutor’s own Google Drive and stores the latest backup there. Automatic backup runs daily, including a scheduled midnight backup, when the ledger has changed.</p>
+        <p>BatchLedger requests only Google’s narrow <code>drive.file</code> permission. That permission lets the app access the backup folder and files it creates; it does not give BatchLedger access to the tutor’s other Google Drive files.</p>
+        <p>On a fresh installation, connecting the same Google account can restore the latest backup automatically. Existing local data is not overwritten automatically.</p>
+      </div>
+      <aside class="notice">
+        <h3>Keep backups private</h3>
+        <p>BatchLedger backup files are unencrypted SQLite database files. Anyone who obtains a backup file may be able to read the student and payment data inside it. Protect your phone, Google account, and any exported backup file.</p>
+        <p><a href="privacy.html">Read how BatchLedger handles data</a></p>
+      </aside>
+    </section>
+
+    <section class="section card">
+      <h2>Support and source code</h2>
+      <p>BatchLedger is developed by Foyez Ahmed. For support or privacy questions, email <a href="mailto:ahmedfoyez786@gmail.com">ahmedfoyez786@gmail.com</a>.</p>
+      <p>The source code is available on <a href="https://github.com/ahmedfoyez786/batch_ledger">GitHub</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <span>© 2026 Foyez Ahmed. BatchLedger.</span>
+      <span><a href="privacy.html">Privacy Policy</a> · <a href="mailto:ahmedfoyez786@gmail.com">Contact</a></span>
+    </div>
+  </footer>
+</body>
+</html>
