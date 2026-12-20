@@ -70,7 +70,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: batchledger-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
@@ -108,7 +108,7 @@ jobs:
           zip -qry BatchLedger-unsigned.ipa Payload
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: batchledger-ios-ipa-unsigned
           path: build/ios/ipa/BatchLedger-unsigned.ipa
