@@ -13,6 +13,7 @@ import 'services/google_drive_backup_service.dart';
 import 'services/local_backup_scheduler.dart';
 import 'services/local_backup_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_update_prompt.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +86,9 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted) return;
 
     if (mounted) setState(() => _startupChecked = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(checkAndShowAppUpdate(context));
+    });
   }
 
   Future<void> _driveBackupCheck() async {

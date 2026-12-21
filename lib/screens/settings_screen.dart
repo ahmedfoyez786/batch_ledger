@@ -9,6 +9,7 @@ import '../database/db_helper.dart';
 import '../providers/ledger_provider.dart';
 import '../services/backup_storage.dart';
 import '../services/drive_backup_scheduler.dart';
+import '../widgets/app_update_prompt.dart';
 import '../services/google_drive_backup_service.dart';
 import '../services/local_backup_service.dart';
 import '../utils/formatters.dart';
@@ -269,6 +270,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                   const SizedBox(height: 2),
                   Text('Version 1.0.3', style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        checkAndShowAppUpdate(context, showUpToDate: true),
+                    icon: const Icon(Icons.system_update_alt),
+                    label: const Text('Check for updates'),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Offline-first tuition fee ledger for private tutors. '

@@ -53,6 +53,8 @@ dependencies:
   extension_google_sign_in_as_googleapis_auth: ^3.0.0
   workmanager: ^0.10.10
   android_alarm_manager_plus: ^5.1.2
+  package_info_plus: ^10.2.2
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

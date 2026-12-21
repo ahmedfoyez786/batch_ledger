@@ -279,3 +279,8 @@ A release APK was built and inspected locally:
   template default is 8 GB, which gets OOM-killed on an 8 GB laptop with no
   swap; raise it if you build on a larger machine.
 
+
+
+## In-app updates
+
+On Android, BatchLedger checks the latest public GitHub Release when the app opens. If a newer version is available, it shows an update prompt. Tapping **Update now** downloads the versioned APK (for example `BatchLedger-v1.0.4.apk`) inside the app, verifies its size and SHA-256 digest when GitHub provides one, and opens Android's installer. Android may first ask the user to allow BatchLedger to install unknown apps, and always asks the user to confirm the installation. A manual **Check for updates** button is also available in Settings. This uses GitHub's free public release hosting; no paid update service is required.
