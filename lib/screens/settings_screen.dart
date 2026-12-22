@@ -8,6 +8,8 @@ import 'package:share_plus/share_plus.dart';
 import '../database/db_helper.dart';
 import '../providers/ledger_provider.dart';
 import '../services/backup_storage.dart';
+import '../services/drive_backup_scheduler.dart';
+import '../widgets/app_update_prompt.dart';
 import '../services/google_drive_backup_service.dart';
 import '../services/local_backup_service.dart';
 import '../utils/formatters.dart';
@@ -21,7 +23,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   final _currency = TextEditingController();
   final _local = LocalBackupService.instance;
   final _drive = GoogleDriveBackupService.instance;
@@ -29,17 +32,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<GoogleDriveBackupFile> _driveFiles = const [];
   bool _initialized = false;
   bool _busy = false;
+  bool _canScheduleExactAlarms = true;
+
+  /// Counts Drive-list refreshes so a slow earlier request cannot
+  /// overwrite the result of a newer one with a stale list.
+  int _driveRefreshGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _drive.addListener(_onDriveServiceChanged);
     _loadStatus();
+  }
+
+  void _onDriveServiceChanged() {
+    if (!mounted) return;
+    setState(() {
+      // Show a just-finished backup in Stored Drive backups right away,
+      // without waiting for Drive to list it again.
+      _driveFiles = mergeLatestDriveBackup(_driveFiles, _drive.lastBackupFile);
+    });
+    if (!_drive.isAutomaticBackupInProgress) {
+      _refreshDriveFiles();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadExactAlarmPermission();
+      DriveBackupScheduler.initializeAndSchedule();
+      // A midnight backup may have run in the background while the app
+      // was in recents; pick up its last-backup time and file list
+      // instead of showing the values from when the app first opened.
+      _drive.reloadSettings().then((_) => _refreshDriveFiles());
+    }
+  }
+
+  Future<void> _loadExactAlarmPermission() async {
+    final allowed = await DriveBackupScheduler.canScheduleExactAlarms();
+    if (mounted) setState(() => _canScheduleExactAlarms = allowed);
   }
 
   Future<void> _loadStatus() async {
     try {
       await _local.initialize();
       await _drive.initialize();
+      await _loadExactAlarmPermission();
       await _refreshLocalFiles();
       await _refreshDriveFiles();
     } catch (error) {
@@ -55,9 +95,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _refreshDriveFiles() async {
     if (!_drive.isConnected) return;
+    final generation = ++_driveRefreshGeneration;
     try {
       final files = await _drive.listBackups();
-      if (mounted) setState(() => _driveFiles = files);
+      if (!mounted || generation != _driveRefreshGeneration) return;
+      setState(() {
+        _driveFiles = mergeLatestDriveBackup(files, _drive.lastBackupFile);
+      });
     } catch (error) {
       debugPrint('Could not list Google Drive backups (${error.runtimeType})');
     }
@@ -74,6 +118,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _drive.removeListener(_onDriveServiceChanged);
     _currency.dispose();
     super.dispose();
   }
@@ -86,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
-        bottom: _busy
+        bottom: _busy || _drive.isAutomaticBackupInProgress
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(3),
                 child: LinearProgressIndicator(minHeight: 3),
@@ -139,7 +185,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _GoogleDriveBackupSection(
             service: _drive,
             files: _driveFiles,
-            busy: _busy,
+            busy: _busy || _drive.isAutomaticBackupInProgress,
+            canScheduleExactAlarms: _canScheduleExactAlarms,
+            onAllowExactAlarms: _allowExactAlarms,
             onConnect: _connectDrive,
             onBackupNow: _backupDriveNow,
             onDisconnect: _disconnectDrive,
@@ -237,7 +285,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('Version 1.0.2', style: theme.textTheme.bodySmall),
+                  Text('Version 1.0.3', style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        checkAndShowAppUpdate(context, showUpToDate: true),
+                    icon: const Icon(Icons.system_update_alt),
+                    label: const Text('Check for updates'),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Offline-first tuition fee ledger for private tutors. '
@@ -360,6 +415,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // ------------------------------------------------ Google Drive actions
+
+  Future<void> _allowExactAlarms() async {
+    await DriveBackupScheduler.openExactAlarmSettings();
+  }
 
   Future<void> _connectDrive() async {
     setState(() => _busy = true);
@@ -587,6 +646,8 @@ class _GoogleDriveBackupSection extends StatelessWidget {
     required this.service,
     required this.files,
     required this.busy,
+    required this.canScheduleExactAlarms,
+    required this.onAllowExactAlarms,
     required this.onConnect,
     required this.onBackupNow,
     required this.onDisconnect,
@@ -596,6 +657,8 @@ class _GoogleDriveBackupSection extends StatelessWidget {
   final GoogleDriveBackupService service;
   final List<GoogleDriveBackupFile> files;
   final bool busy;
+  final bool canScheduleExactAlarms;
+  final VoidCallback onAllowExactAlarms;
   final VoidCallback onConnect;
   final VoidCallback onBackupNow;
   final VoidCallback onDisconnect;
@@ -773,14 +836,28 @@ class _GoogleDriveBackupSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Automatic backup is always on. It backs up at 12 AM every day, '
-          'even if the app is closed, only if your data changed. Only the '
-          'latest backup is kept in Drive — each new backup replaces the '
-          'previous one.',
+          canScheduleExactAlarms
+              ? 'Automatic backup is always on. It backs up at 12 AM every '
+                    'day, even if the app is closed, only if your data '
+                    'changed. Only the latest backup is kept in Drive — '
+                    'each new backup replaces the previous one.'
+              : 'Automatic backup is always on, but Android has not allowed '
+                    'exact 12 AM alarms for BatchLedger, so the midnight '
+                    'backup may be delayed. If it has not run, opening the '
+                    'app starts it immediately and shows a progress bar. '
+                    'Only the latest backup is kept in Drive.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (!canScheduleExactAlarms) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: busy ? null : onAllowExactAlarms,
+            icon: const Icon(Icons.alarm_outlined),
+            label: const Text('Allow exact 12 AM backup'),
+          ),
+        ],
         if (files.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(

@@ -127,12 +127,15 @@ picker.
   `BatchLedger Backups` folder and backup files it creates, not the tutor's
   other Drive files.
 - **Automatic backup** — always on while Drive is connected (no off switch,
-  so it cannot be disabled by an accidental tap). On Android it is scheduled
-  with WorkManager for 12 AM every day, even if the app is closed, and only
-  runs if data changed since the last Drive backup. Android may delay the
-  exact minute for battery saving; if the phone is off or offline at
-  midnight, the backup runs as soon as possible after, and opening the app
-  also runs the due-check as a fallback.
+  so it cannot be disabled by an accidental tap). On Android an AlarmManager
+  alarm wakes BatchLedger at 12 AM every day, even if the app is closed, and
+  WorkManager is armed as a fallback/retry path. Exact 12:00 timing requires
+  the user to allow exact alarms for BatchLedger in Android settings
+  (Settings → Google Drive backup → Allow exact 12 AM backup); without that
+  permission Android may delay the midnight backup. The backup only runs if
+  data changed since the last Drive backup. If the phone is off or offline at
+  midnight, opening the app runs the due backup immediately and shows a
+  progress bar while it uploads.
 - **Retention** — only the latest Drive backup is kept; each successful backup
   replaces the previous one.
 - **Restore** — on a fresh installation, connecting Google Drive restores
@@ -276,3 +279,8 @@ A release APK was built and inspected locally:
   template default is 8 GB, which gets OOM-killed on an 8 GB laptop with no
   swap; raise it if you build on a larger machine.
 
+
+
+## In-app updates
+
+On Android, BatchLedger checks the latest public GitHub Release when the app opens. If a newer version is available, it shows an update prompt. Tapping **Update now** downloads the versioned APK (for example `BatchLedger-v1.0.4.apk`) inside the app, verifies its size and SHA-256 digest when GitHub provides one, and opens Android's installer. Android may first ask the user to allow BatchLedger to install unknown apps, and always asks the user to confirm the installation. A manual **Check for updates** button is also available in Settings. This uses GitHub's free public release hosting; no paid update service is required.

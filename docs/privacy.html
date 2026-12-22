@@ -67,7 +67,7 @@
       <p>When the tutor creates or shares a PDF receipt, due report, or statement, the PDF contains the information shown in that document. It is shared only through the destination the tutor selects.</p>
 
       <h2>6. Permissions</h2>
-      <p>BatchLedger uses internet access for optional Google Drive backup. Android may also grant notification or foreground-service permissions used by the background backup scheduler. BatchLedger does not request access to the tutor’s contacts, photos, microphone, camera, or precise location for its core ledger features.</p>
+      <p>BatchLedger uses internet access for optional Google Drive backup. Android may also grant notification, foreground-service, wake-lock, boot-completed, or exact-alarm permissions used only to wake BatchLedger for the scheduled midnight backup, and an install-packages permission used only when you tap Update now inside BatchLedger. BatchLedger checks GitHub for the latest public release version when the app opens; no ledger data is sent in that update check. BatchLedger does not request access to the tutor’s contacts, photos, microphone, camera, or precise location for its core ledger features.</p>
 
       <h2>7. Retention and deletion</h2>
       <p>Ledger information remains on the device until the tutor edits or deletes it, restores another backup, clears the app’s storage, or uninstalls the app. Restoring a backup keeps the previous database as a safety copy on the device.</p>
