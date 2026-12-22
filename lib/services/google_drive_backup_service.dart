@@ -96,6 +96,27 @@ class GoogleDriveBackupFile {
   final DateTime modified;
 }
 
+/// Returns [files] with [latest] shown first when it is not already listed.
+///
+/// A backup that has just finished uploading is known locally before a
+/// Drive list request necessarily reflects it (the list can lag, fail, or
+/// an earlier list request can finish after a newer one). Merging the
+/// just-uploaded file in guarantees Settings shows the new backup
+/// immediately instead of only after the app is restarted.
+List<GoogleDriveBackupFile> mergeLatestDriveBackup(
+  List<GoogleDriveBackupFile> files,
+  GoogleDriveBackupFile? latest,
+) {
+  if (latest == null) return files;
+  final alreadyListed = files.any(
+    (file) =>
+        (latest.id.isNotEmpty && file.id == latest.id) ||
+        file.name == latest.name,
+  );
+  if (alreadyListed) return files;
+  return <GoogleDriveBackupFile>[latest, ...files];
+}
+
 enum GoogleDriveBackupStatus { backedUp, skipped, notConnected, failed }
 
 /// Result of a Google Drive backup attempt.
@@ -174,6 +195,7 @@ class GoogleDriveBackupService extends ChangeNotifier {
   String? _accountId;
   String? _folderId;
   DateTime? _lastBackupAt;
+  GoogleDriveBackupFile? _lastBackupFile;
   String? _changeTokenAtLastBackup;
   bool _loaded = false;
   bool _isAutomaticBackupInProgress = false;
@@ -196,6 +218,13 @@ class GoogleDriveBackupService extends ChangeNotifier {
   /// way to stop automatic backups.
   bool get autoBackupEnabled => isConnected;
   DateTime? get lastBackupAt => _lastBackupAt;
+
+  /// The backup file uploaded most recently in this session, if any.
+  ///
+  /// Settings merges this into the Stored Drive backups list so a backup
+  /// that just finished (for example the automatic backup on app open)
+  /// appears immediately, even if listing Drive again lags or fails.
+  GoogleDriveBackupFile? get lastBackupFile => _lastBackupFile;
 
   /// True while an automatic (non-interactive) Drive backup is running.
   /// The UI listens to this to show a progress bar when a due backup runs
@@ -228,6 +257,40 @@ class GoogleDriveBackupService extends ChangeNotifier {
     // multiple authorized accounts are on the phone, which made it pop up
     // on every app start. Drive operations request a silent authorization
     // token for the saved account instead.
+  }
+
+  /// Re-reads saved Drive settings from the database and notifies listeners
+  /// if anything changed.
+  ///
+  /// The midnight alarm/WorkManager backup runs in a background isolate
+  /// with its own copy of this service, so it can update the saved
+  /// last-backup time without this (UI) copy ever hearing about it.
+  /// Calling this when the app resumes keeps Settings showing the real
+  /// last backup instead of the value from when the app first opened.
+  Future<void> reloadSettings() async {
+    if (!_loaded) {
+      await initialize();
+      return;
+    }
+    final accountEmail = _nullIfBlank(await _db.getSetting(_accountEmailKey));
+    final accountId = _nullIfBlank(await _db.getSetting(_accountIdKey));
+    final folderId = _nullIfBlank(await _db.getSetting(_folderIdKey));
+    final last = await _db.getSetting(_lastBackupKey);
+    final lastBackupAt = DateTime.tryParse(last ?? '')?.toLocal();
+    final changeToken = _nullIfBlank(await _db.getSetting(_changeTokenKey));
+    if (accountEmail == _accountEmail &&
+        accountId == _accountId &&
+        folderId == _folderId &&
+        lastBackupAt == _lastBackupAt &&
+        changeToken == _changeTokenAtLastBackup) {
+      return;
+    }
+    _accountEmail = accountEmail;
+    _accountId = accountId;
+    _folderId = folderId;
+    _lastBackupAt = lastBackupAt;
+    _changeTokenAtLastBackup = changeToken;
+    notifyListeners();
   }
 
   /// Connects Google Drive, asking the tutor to choose an account and grant
@@ -300,6 +363,7 @@ class GoogleDriveBackupService extends ChangeNotifier {
     _accountId = null;
     _folderId = null;
     _lastBackupAt = null;
+    _lastBackupFile = null;
     _changeTokenAtLastBackup = null;
     await _db.setSetting(_accountEmailKey, '');
     await _db.setSetting(_accountIdKey, '');
@@ -464,6 +528,12 @@ class GoogleDriveBackupService extends ChangeNotifier {
 
       final token = await _db.getChangeToken();
       _lastBackupAt = now;
+      _lastBackupFile = GoogleDriveBackupFile(
+        id: uploaded.id ?? '',
+        name: uploaded.name ?? name,
+        size: int.tryParse(uploaded.size ?? '') ?? bytes.length,
+        modified: uploaded.modifiedTime?.toLocal() ?? now,
+      );
       _changeTokenAtLastBackup = token;
       await _db.setSetting(_lastBackupKey, now.toUtc().toIso8601String());
       await _db.setSetting(_changeTokenKey, token);

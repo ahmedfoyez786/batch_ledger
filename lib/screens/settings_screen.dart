@@ -34,6 +34,10 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _busy = false;
   bool _canScheduleExactAlarms = true;
 
+  /// Counts Drive-list refreshes so a slow earlier request cannot
+  /// overwrite the result of a newer one with a stale list.
+  int _driveRefreshGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +48,11 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   void _onDriveServiceChanged() {
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      // Show a just-finished backup in Stored Drive backups right away,
+      // without waiting for Drive to list it again.
+      _driveFiles = mergeLatestDriveBackup(_driveFiles, _drive.lastBackupFile);
+    });
     if (!_drive.isAutomaticBackupInProgress) {
       _refreshDriveFiles();
     }
@@ -55,6 +63,10 @@ class _SettingsScreenState extends State<SettingsScreen>
     if (state == AppLifecycleState.resumed) {
       _loadExactAlarmPermission();
       DriveBackupScheduler.initializeAndSchedule();
+      // A midnight backup may have run in the background while the app
+      // was in recents; pick up its last-backup time and file list
+      // instead of showing the values from when the app first opened.
+      _drive.reloadSettings().then((_) => _refreshDriveFiles());
     }
   }
 
@@ -83,9 +95,13 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Future<void> _refreshDriveFiles() async {
     if (!_drive.isConnected) return;
+    final generation = ++_driveRefreshGeneration;
     try {
       final files = await _drive.listBackups();
-      if (mounted) setState(() => _driveFiles = files);
+      if (!mounted || generation != _driveRefreshGeneration) return;
+      setState(() {
+        _driveFiles = mergeLatestDriveBackup(files, _drive.lastBackupFile);
+      });
     } catch (error) {
       debugPrint('Could not list Google Drive backups (${error.runtimeType})');
     }

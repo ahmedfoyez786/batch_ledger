@@ -99,6 +99,48 @@ void main() {
     );
   });
 
+  group('mergeLatestDriveBackup', () {
+    final oldFile = GoogleDriveBackupFile(
+      id: 'old-id',
+      name: 'batchledger_backup_20261221_115500.db',
+      size: 100,
+      modified: DateTime(2026, 12, 21, 11, 55),
+    );
+    final newFile = GoogleDriveBackupFile(
+      id: 'new-id',
+      name: 'batchledger_backup_20261222_010000.db',
+      size: 110,
+      modified: DateTime(2026, 12, 22, 1),
+    );
+
+    test('just-finished backup appears before Drive lists it', () {
+      final merged = mergeLatestDriveBackup([oldFile], newFile);
+      expect(merged.map((file) => file.id), ['new-id', 'old-id']);
+    });
+
+    test('already listed backup is not duplicated', () {
+      final merged = mergeLatestDriveBackup([newFile], newFile);
+      expect(merged, [newFile]);
+    });
+
+    test('same name is not duplicated even without an id', () {
+      final merged = mergeLatestDriveBackup(
+        [newFile],
+        GoogleDriveBackupFile(
+          id: '',
+          name: newFile.name,
+          size: newFile.size,
+          modified: newFile.modified,
+        ),
+      );
+      expect(merged, [newFile]);
+    });
+
+    test('no latest backup leaves the list unchanged', () {
+      expect(mergeLatestDriveBackup([oldFile], null), [oldFile]);
+    });
+  });
+
   test('only exact BatchLedger backup names are eligible', () {
     expect(
       isGoogleDriveBackupFileName('batchledger_backup_20261219_223805.db'),
