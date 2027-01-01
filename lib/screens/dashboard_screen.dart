@@ -500,7 +500,7 @@ class _CollectionBars extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        for (final entry in months)
+        for (final (index, entry) in months.indexed)
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -516,11 +516,10 @@ class _CollectionBars extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 5),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      gradient: const LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [AppColors.teal, AppColors.gold],
-                      ),
+                      // Solid shades only: teal bars, latest month gold.
+                      color: index == months.length - 1
+                          ? AppColors.gold
+                          : const Color(0xFF2E8B74),
                     ),
                   ),
                 ),
