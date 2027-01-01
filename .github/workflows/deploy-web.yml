@@ -1,0 +1,76 @@
+name: Publish iOS web app
+
+# Builds the separate web_app/ subproject (iOS PWA) and publishes the built
+# output to docs/app/, which GitHub Pages serves at
+# https://ahmedfoyez786.github.io/batch_ledger/app/
+# The Android app in the repository root is not built, changed, or released
+# by this workflow. Built output is committed because it contains binary
+# files (sqlite3.wasm, PNG icons, fonts) that cannot be pushed through
+# Muse's GitHub connector.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web_app/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-ios-web-app
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  publish-web:
+    name: Build and publish web app
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install icon generator
+        run: pip install cairosvg
+
+      - name: Build web app
+        working-directory: web_app
+        run: |
+          flutter pub get
+          dart run sqflite_common_ffi_web:setup
+          python3 tool/generate_icons.py
+          # analysis_options.yaml excludes lib/test/tool so the Android
+          # root analyze in CI does not scan this nested package; move it
+          # aside here so web_app is really analyzed before publishing.
+          mv analysis_options.yaml /tmp/web-analysis-options.yaml
+          flutter analyze
+          mv /tmp/web-analysis-options.yaml analysis_options.yaml
+          flutter test
+          flutter build web --release --base-href /batch_ledger/app/
+
+      - name: Publish built output to docs/app
+        run: |
+          rm -rf docs/app
+          mkdir -p docs/app
+          cp -r web_app/build/web/. docs/app/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/app
+          if git diff --cached --quiet; then
+            echo "docs/app already up to date; nothing to publish."
+            exit 0
+          fi
+          git commit -m "Publish BatchLedger iOS web app to docs/app"
+          git push origin HEAD:main
