@@ -1,0 +1,38 @@
+name: batch_ledger_web
+description: "BatchLedger web/PWA version for iOS (Add to Home Screen). Separate subproject; the Android app in the repository root is unchanged."
+publish_to: 'none'
+version: 1.0.3+4
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  # Same sqflite API as Android, backed by SQLite compiled to WebAssembly
+  # and persisted in IndexedDB, so the .db backup format is identical.
+  sqflite_common: ^2.5.13
+  sqflite_common_ffi_web: ^1.2.2
+  provider: ^6.1.5+1
+  url_launcher: ^6.3.3
+  share_plus: ^13.3.1
+  file_picker: ^13.4.1
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  intl: ^0.20.3
+  http: ^1.7.0
+  googleapis: ^19.0.0
+  googleapis_auth: ^2.4.0
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Lets unit tests run the same DbHelper code on the Dart VM.
+  sqflite_common_ffi: ^2.4.7
+
+flutter:
+  uses-material-design: true
