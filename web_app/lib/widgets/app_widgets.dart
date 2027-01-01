@@ -246,7 +246,11 @@ Future<bool> confirmAction(
   return result ?? false;
 }
 
-/// Teal-to-gold gradient initial avatar (Option 3 design).
+/// Solid-shade initial avatar (Option 3 design, no gradient).
+///
+/// Alternates between a muted solid teal and a muted solid olive-gold
+/// shade, picked deterministically from the name so a student always
+/// keeps the same colour.
 class GradientAvatar extends StatelessWidget {
   const GradientAvatar({super.key, required this.name, this.radius = 20});
 
@@ -255,22 +259,19 @@ class GradientAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final olive = name.codeUnits.fold<int>(0, (sum, unit) => sum + unit).isOdd;
     return Container(
       width: radius * 2,
       height: radius * 2,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.teal, AppColors.gold],
-        ),
+        color: olive ? const Color(0xFF54451C) : const Color(0xFF1D4D3F),
       ),
       alignment: Alignment.center,
       child: Text(
         initialOf(name),
         style: TextStyle(
-          color: Colors.white,
+          color: olive ? AppColors.goldTint : const Color(0xFFBFE3D4),
           fontWeight: FontWeight.w800,
           fontSize: radius * 0.8,
         ),
