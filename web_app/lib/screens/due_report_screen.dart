@@ -300,16 +300,7 @@ class _DueTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: AppColors.due.withValues(alpha: 0.12),
-          child: Text(
-            initialOf(entry.student.name),
-            style: const TextStyle(
-              color: AppColors.due,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
+        leading: GradientAvatar(name: entry.student.name),
         title: Row(
           children: [
             Expanded(child: Text(entry.student.name)),

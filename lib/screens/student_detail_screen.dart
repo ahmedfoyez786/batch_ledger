@@ -273,9 +273,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     );
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          opened ? 'Opening WhatsApp…' : 'Could not open WhatsApp',
-        ),
+        content: Text(opened ? 'Opening WhatsApp…' : 'Could not open WhatsApp'),
       ),
     );
   }
@@ -308,7 +306,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       await PdfService.sharePdf(
         bytes,
         'BatchLedger_Receipt_${safeFileName(student.name)}_'
-            '${payment.year}_${payment.month}.pdf',
+        '${payment.year}_${payment.month}.pdf',
       );
     } catch (error) {
       messenger.showSnackBar(
@@ -331,9 +329,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await provider.deletePayment(payment.id!);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Payment deleted')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Payment deleted')));
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Could not delete payment: $error')),
@@ -395,10 +391,6 @@ class _HeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initial = student.name.trim().isEmpty
-        ? '?'
-        : student.name.trim().substring(0, 1).toUpperCase();
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -407,17 +399,7 @@ class _HeaderCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Text(
-                    initial,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                GradientAvatar(name: student.name, radius: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

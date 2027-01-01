@@ -207,7 +207,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+            label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.groups_2_outlined),
@@ -217,7 +217,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.report_outlined),
             selectedIcon: Icon(Icons.report),
-            label: 'Due Report',
+            label: 'Dues',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

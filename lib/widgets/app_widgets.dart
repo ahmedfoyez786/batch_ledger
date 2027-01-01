@@ -166,15 +166,17 @@ class DueBadge extends StatelessWidget {
     final isClear = amount <= 0;
     final color = isClear ? AppColors.paid : AppColors.due;
     return Tooltip(
-      message: isClear ? 'No dues' : 'Outstanding $currency ${amountText(amount)}',
+      message: isClear
+          ? 'No dues'
+          : 'Outstanding $currency ${amountText(amount)}',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: color.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          isClear ? 'Clear' : 'Due ${amountText(amount)}',
+          isClear ? 'PAID' : 'DUE ${amountText(amount)}',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -242,4 +244,65 @@ Future<bool> confirmAction(
     },
   );
   return result ?? false;
+}
+
+/// Teal-to-gold gradient initial avatar (Option 3 design).
+class GradientAvatar extends StatelessWidget {
+  const GradientAvatar({super.key, required this.name, this.radius = 20});
+
+  final String name;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: radius * 2,
+      height: radius * 2,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.teal, AppColors.gold],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initialOf(name),
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: radius * 0.8,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small PAID / DUE pill.
+class StatusPill extends StatelessWidget {
+  const StatusPill({super.key, required this.paid});
+
+  final bool paid;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = paid ? AppColors.paid : AppColors.due;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        paid ? 'PAID' : 'DUE',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: color,
+        ),
+      ),
+    );
+  }
 }

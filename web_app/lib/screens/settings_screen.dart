@@ -10,6 +10,7 @@ import '../providers/ledger_provider.dart';
 import '../services/file_download.dart';
 import '../services/google_drive_backup_service.dart';
 import '../services/install_state.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
 
@@ -280,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('Version 1.0.3 (web)', style: theme.textTheme.bodySmall),
+                  Text('Version 1.0.4 (web)', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Text(
                     'Offline-first tuition fee ledger for private tutors. '
@@ -554,7 +555,16 @@ class _GoogleDriveBackupSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.tealDark, AppColors.teal],
+        ),
+        border: Border.all(color: AppColors.tealBright.withValues(alpha: 0.35)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: _buildContent(theme),
@@ -631,7 +641,7 @@ class _GoogleDriveBackupSection extends StatelessWidget {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.link_off, color: Colors.red),
+              icon: const Icon(Icons.link_off, color: AppColors.due),
               onPressed: busy ? null : onDisconnect,
               tooltip: 'Disconnect Google Drive',
             ),

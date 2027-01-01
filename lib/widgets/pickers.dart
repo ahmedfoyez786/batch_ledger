@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_widgets.dart';
+
 import '../models/batch.dart';
 import '../models/student.dart';
 import '../utils/formatters.dart';
@@ -95,9 +97,7 @@ Future<Student?> showStudentPicker(
                     itemBuilder: (itemContext, index) {
                       final student = students[index];
                       return ListTile(
-                        leading: CircleAvatar(
-                          child: Text(_initial(student.name)),
-                        ),
+                        leading: GradientAvatar(name: student.name),
                         title: Text(student.name),
                         subtitle: Text(student.whatsappNumber),
                         onTap: () => Navigator.of(itemContext).pop(student),
@@ -113,12 +113,6 @@ Future<Student?> showStudentPicker(
   );
 }
 
-String _initial(String name) {
-  final trimmed = name.trim();
-  if (trimmed.isEmpty) return '?';
-  return trimmed.substring(0, 1).toUpperCase();
-}
-
 class _SheetTitle extends StatelessWidget {
   const _SheetTitle(this.title);
 
@@ -132,9 +126,8 @@ class _SheetTitle extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
     );
