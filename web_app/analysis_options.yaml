@@ -13,6 +13,15 @@ analyzer:
   exclude:
     - build/**
     - web/**
+    # The Android app's root `flutter analyze` (CI) also scans this nested
+    # package, where web_app dependencies are not fetched, so its files
+    # would report unresolved imports and fail Android CI. Excluding them
+    # here keeps the Android app and its CI completely unchanged. The
+    # publish workflow analyzes web_app for real by temporarily moving
+    # this file aside after `flutter pub get` (see deploy-web.yml).
+    - lib/**
+    - test/**
+    - tool/**
 
 linter:
   # The lint rules applied to this project can be customized in the
