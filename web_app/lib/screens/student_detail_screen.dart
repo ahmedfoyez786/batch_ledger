@@ -391,10 +391,6 @@ class _HeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initial = student.name.trim().isEmpty
-        ? '?'
-        : student.name.trim().substring(0, 1).toUpperCase();
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -403,17 +399,7 @@ class _HeaderCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Text(
-                    initial,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                GradientAvatar(name: student.name, radius: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

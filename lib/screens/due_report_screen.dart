@@ -98,9 +98,7 @@ class _DueReportScreenState extends State<DueReportScreen> {
                       money(currency, total),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: entries.isEmpty
-                            ? AppColors.paid
-                            : AppColors.due,
+                        color: entries.isEmpty ? AppColors.paid : AppColors.due,
                       ),
                     ),
                   ],
@@ -150,10 +148,7 @@ class _DueReportScreenState extends State<DueReportScreen> {
                     decoration: const InputDecoration(labelText: 'Year'),
                     items: [
                       for (final option in years)
-                        DropdownMenuItem(
-                          value: option,
-                          child: Text('$option'),
-                        ),
+                        DropdownMenuItem(value: option, child: Text('$option')),
                     ],
                     onChanged: (value) {
                       if (value != null) setState(() => _year = value);
@@ -174,7 +169,10 @@ class _DueReportScreenState extends State<DueReportScreen> {
                       for (final batch in provider.batches)
                         DropdownMenuItem<int?>(
                           value: batch.id,
-                          child: Text(batch.name, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            batch.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: (value) => setState(() => _batchId = value),
@@ -228,7 +226,9 @@ class _DueReportScreenState extends State<DueReportScreen> {
     );
     messenger.showSnackBar(
       SnackBar(
-        content: Text(opened ? 'Reminder ready in WhatsApp' : 'Could not open WhatsApp'),
+        content: Text(
+          opened ? 'Reminder ready in WhatsApp' : 'Could not open WhatsApp',
+        ),
       ),
     );
   }
@@ -246,10 +246,10 @@ class _DueReportScreenState extends State<DueReportScreen> {
     final scope = !_upToCurrentMonth
         ? 'Full year $year'
         : year == billed.year
-            ? 'Up to ${monthName(billed.month)} $year'
-            : year < billed.year
-                ? 'Full year $year'
-                : 'Nothing billed yet';
+        ? 'Up to ${monthName(billed.month)} $year'
+        : year < billed.year
+        ? 'Full year $year'
+        : 'Nothing billed yet';
 
     try {
       final bytes = await PdfService.dueSummary(
@@ -300,16 +300,7 @@ class _DueTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: AppColors.due.withValues(alpha: 0.12),
-          child: Text(
-            initialOf(entry.student.name),
-            style: const TextStyle(
-              color: AppColors.due,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
+        leading: GradientAvatar(name: entry.student.name),
         title: Row(
           children: [
             Expanded(child: Text(entry.student.name)),

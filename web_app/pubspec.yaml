@@ -1,7 +1,7 @@
 name: batch_ledger_web
 description: "BatchLedger web/PWA version for iOS (Add to Home Screen). Separate subproject; the Android app in the repository root is unchanged."
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.14.0

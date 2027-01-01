@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../models/student.dart';
 import '../providers/ledger_provider.dart';
-import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/forms.dart';
 import 'student_detail_screen.dart';
@@ -139,10 +138,8 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
                         student: student,
                         currency: currency,
                         due: provider.dueNow(student),
-                        onTap: () => StudentDetailScreen.open(
-                          context,
-                          student.id!,
-                        ),
+                        onTap: () =>
+                            StudentDetailScreen.open(context, student.id!),
                         onEdit: () => StudentFormSheet.show(
                           context,
                           batch: batch,
@@ -162,10 +159,7 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
     );
   }
 
-  Future<void> _deleteStudent(
-    LedgerProvider provider,
-    Student student,
-  ) async {
+  Future<void> _deleteStudent(LedgerProvider provider, Student student) async {
     final confirmed = await confirmAction(
       context,
       title: 'Delete ${student.name}?',
@@ -214,16 +208,7 @@ class _StudentRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.primaryContainer,
-          child: Text(
-            initialOf(student.name),
-            style: TextStyle(
-              color: theme.colorScheme.onPrimaryContainer,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
+        leading: GradientAvatar(name: student.name),
         title: Text(
           student.name,
           style: student.isActive
