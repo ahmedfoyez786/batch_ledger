@@ -6,7 +6,6 @@ import 'package:batch_ledger_web/models/batch.dart';
 import 'package:batch_ledger_web/models/payment.dart';
 import 'package:batch_ledger_web/models/student.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common/sqflite.dart' hide Batch;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
 
 /// Builds a database with the exact schema the Android app creates
